@@ -2,7 +2,7 @@
 
 # ioBroker.heiko
 
-**0.14.0 · wersja nieopublikowana**
+**0.14.0 · 2026-12-15**
 
 [![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
 
@@ -58,16 +58,16 @@ Praca na rzeczywistym sprzęcie została potwierdzona dla HEIKO THERMAL 12 z W60
 - **Aktualizacja** – Wersja 0.14.0 wymaga Node.js 22.22.2 lub nowszego. Ustawienia nasłuchiwania są przenoszone do `bind` i `port`. Po aktualizacji sprawdź adres, port, przekazywanie i zapis surowych ramek. W nowych instancjach obie opcje są wyłączone. Zachowaj kopię wcześniejszych ustawień.
 - **Usunięcie** – Przywróć poprzedni adres docelowy W600, zatrzymaj i usuń wybraną instancję w Admin. Jeżeli nie potrzebujesz innych instancji, odinstaluj adapter.
 
-### Przykład ręcznej instalacji 0.13.2
+### Przykład ręcznej instalacji 0.14.0
 
 Dostosuj nazwę pliku do pobranej wersji. W 0.13.2 przekazywanie danych i zapis ramek są domyślnie włączone. Sprawdź obie opcje przed uruchomieniem.
 
-1. Pobierz `iobroker.heiko-0.13.2.tgz` i `SHA256SUMS` z [wydania v0.13.2](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.2).
+1. Pobierz `iobroker.heiko-0.14.0.tgz` i `SHA256SUMS` z [wydania v0.14.0](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.0).
 2. Sprawdź sumę SHA-256 i umieść pakiet w katalogu projektu kontrolera ioBroker.
 3. Zainstaluj lokalny pakiet, a następnie dodaj instancję:
 
 ```bash
-npm install --omit=dev ./iobroker.heiko-0.13.2.tgz
+npm install --omit=dev ./iobroker.heiko-0.14.0.tgz
 iobroker upload heiko
 iobroker add heiko --enabled false
 ```

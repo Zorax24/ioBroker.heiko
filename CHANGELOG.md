@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 (unreleased)
+## 0.14.0 (2026-12-15)
 
 - Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
 - Disable upstream forwarding and raw-frame retention by default on new instances.

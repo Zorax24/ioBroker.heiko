@@ -2,7 +2,7 @@
 
 # ioBroker.heiko
 
-**0.14.0 · unveröffentlicht**
+**0.14.0 · 2026-12-15**
 
 [![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
 
@@ -70,14 +70,14 @@ Der Adapter wird an einer HEIKO THERMAL 12 dauerhaft produktiv eingesetzt, einsc
 - **Update** – Vor 0.14.0 mindestens Node.js 22.22.2 installieren. Der Adapter übernimmt die Listener-Einstellungen in `bind` und `port`. Nach dem Update Adresse, Port, Weiterleitung und Rohdatenspeicherung prüfen. Bei neuen Instanzen sind beide Optionen aus. Alte Konfiguration für eine Rückkehr sichern.
 - **Entfernen** – Zuerst den ursprünglichen W600-Zielserver wiederherstellen. In Admin die gewünschte Instanz stoppen und löschen. Wenn keine Instanzen mehr benötigt werden, unter Adapter deinstallieren.
 
-### Manuelles Beispiel für Version 0.13.2
+### Manuelles Beispiel für Version 0.14.0
 
-Lade `iobroker.heiko-0.13.2.tgz` und `SHA256SUMS` von der [Release-Seite `v0.13.2`](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.2) herunter. Prüfe die Prüfsumme und behalte das Paket als lokale Datei im ioBroker-Controller-Projektverzeichnis. Tokens oder Kontodaten gehören niemals in Installationsbefehle oder Diagnoseberichte.
+Lade `iobroker.heiko-0.14.0.tgz` und `SHA256SUMS` von der [Release-Seite `v0.14.0`](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.0) herunter. Prüfe die Prüfsumme und behalte das Paket als lokale Datei im ioBroker-Controller-Projektverzeichnis. Tokens oder Kontodaten gehören niemals in Installationsbefehle oder Diagnoseberichte.
 
 Der geprüfte lokale Paketweg wird aus diesem Controller-Verzeichnis ausgeführt:
 
 ```sh
-npm install --omit=dev ./iobroker.heiko-0.13.2.tgz
+npm install --omit=dev ./iobroker.heiko-0.14.0.tgz
 iobroker add heiko --enabled false
 ```
 

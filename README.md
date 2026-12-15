@@ -2,7 +2,7 @@
 
 # ioBroker.heiko
 
-**0.14.0 · unreleased**
+**0.14.0 · 2026-12-15**
 
 [![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
 
@@ -70,14 +70,14 @@ The adapter is in ongoing productive use on a HEIKO THERMAL 12 installation, inc
 - **Upgrade** to Node.js 22.22.2 or later before installing 0.14.0. Listener settings migrate to `bind` and `port`. Check the address, port, forwarding and retention after updating. Both forwarding and raw-frame retention default to off for new instances. Keep a backup of the old configuration for rollback.
 - **Removal** requires restoring the original W600 route first. Stop and delete only the intended instance in Admin. Uninstall the adapter under Adapters when no instances are needed.
 
-### Manual example from release 0.13.2
+### Manual example from release 0.14.0
 
-Download `iobroker.heiko-0.13.2.tgz` and `SHA256SUMS` from the [`v0.13.2` release page](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.2). Verify the checksum and keep the package as a local file in the ioBroker controller project directory. Never put tokens or account credentials in installation commands or diagnostics.
+Download `iobroker.heiko-0.14.0.tgz` and `SHA256SUMS` from the [`v0.14.0` release page](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.0). Verify the checksum and keep the package as a local file in the ioBroker controller project directory. Never put tokens or account credentials in installation commands or diagnostics.
 
 The tested local package route, from that controller directory, is:
 
 ```sh
-npm install --omit=dev ./iobroker.heiko-0.13.2.tgz
+npm install --omit=dev ./iobroker.heiko-0.14.0.tgz
 iobroker add heiko --enabled false
 ```
 
@@ -183,7 +183,7 @@ New instances discard raw frames by default. `retainRawFrames=false` suppresses 
 
 ## Changelog
 
-### 0.14.0 (unreleased)
+### 0.14.0 (2026-12-15)
 
 - Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
 - Disable upstream forwarding and raw-frame retention by default on new instances.
