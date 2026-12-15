@@ -4,6 +4,7 @@
 
 - Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
 - Disable upstream forwarding and raw-frame retention by default on new instances.
+- Use portable IDs on new instances and preserve existing parameter IDs. Translate object names and descriptions and align state roles with ioBroker.
 - Limit raw requests to reads and check frame shape and telemetry freshness.
 
 ## 0.13.2

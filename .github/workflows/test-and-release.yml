@@ -108,6 +108,13 @@ jobs:
         env:
           HEIKO_QA_DIR: ${{ runner.temp }}/heiko-offline-qa
 
+      - name: Check exported object definitions against the Latest review rules
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' && matrix.controller == '8.0.0'
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/checker" --ignore-scripts --no-audit --no-fund @iobroker/repochecker@5.24.4
+          NODE_PATH="$RUNNER_TEMP/checker/node_modules" node scripts/verify-object-export.cjs "$RUNNER_TEMP/heiko-offline-qa/heiko.0.json"
+
       - name: Save tested release archive
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' && matrix.controller == '8.0.0'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

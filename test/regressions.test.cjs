@@ -6,7 +6,7 @@ const path = require('node:path');
 const { MyHeatPumpCloudClient, MyHeatPumpCloudError } = require('../build/lib/cloud.js');
 const { normalizeDirectCoolingTarget } = require('../build/lib/control.js');
 const { PARAMETER_BY_STATE_ID, normalizeConfirmedParameterValue } = require('../build/lib/parameter-catalog.js');
-const { PARAMETER_DEFINITIONS, PARAMETER_SECTIONS } = require('../build/lib/parameter-catalog.js');
+const { PARAMETER_DEFINITIONS, PARAMETER_SECTIONS, portableId } = require('../build/lib/parameter-catalog.js');
 const { OBJECT_LOCALIZATION } = require('../build/lib/object-localization.js');
 const { REALTIME_FIELDS, SETTINGS_FIELDS } = require('../build/lib/definition.js');
 const { polishText, polishStates } = require('../build/lib/polish.js');
@@ -19,6 +19,14 @@ const {
 } = require('./helpers/offline-w600.cjs');
 
 describe('offline regressions', () => {
+    it('keeps new parameter IDs unique and portable without altering the historical catalog', () => {
+        const ids = PARAMETER_DEFINITIONS.map(({ stateId }) => portableId(stateId));
+        assert.equal(new Set(ids).size, 128);
+        assert.ok(ids.every((id) => /^[A-Za-z0-9_.-]+$/.test(id)));
+        assert.ok(PARAMETER_BY_STATE_ID.has('Einstellungen.HeizKühlkreis1.KühlSolltemperatur'));
+        assert.ok(ids.includes('Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur'));
+    });
+
     it('translates every catalog, telemetry and diagnostic label and description into Polish', () => {
         const texts = [
             ...PARAMETER_DEFINITIONS.flatMap((field) => [field.nameEn, field.descriptionEn]),

@@ -10,7 +10,7 @@ const path = require('node:path');
 const { tests, IntegrationTestHarness } = require('@iobroker/testing');
 const { AdapterSetup } = require('@iobroker/testing/build/tests/integration/lib/adapterSetup');
 const { executeCommand } = require('@iobroker/testing/build/lib/executeCommand');
-const { PARAMETER_DEFINITIONS, PARAMETER_SECTIONS } = require('../build/lib/parameter-catalog.js');
+const { PARAMETER_DEFINITIONS, PARAMETER_SECTIONS, portableId } = require('../build/lib/parameter-catalog.js');
 const { polishText, polishStates } = require('../build/lib/polish.js');
 const {
     FrameReader,
@@ -336,6 +336,10 @@ function frameIs(command) {
     return (frame) => frame.command === command;
 }
 
+function coreLanguages({ en, de, pl }) {
+    return { en, de, pl };
+}
+
 function objectCommon(object) {
     assert.ok(object, 'expected object to exist');
     return object.common;
@@ -359,6 +363,11 @@ tests.integration(adapterRoot, {
                         upstreamEnabled: false,
                     },
                 });
+                await harness.objects.setObjectAsync(fullId('Einstellungen.AnzahlBestätigteParameter'), {
+                    type: 'state',
+                    common: { name: 'Legacy', type: 'number', role: 'value', read: true, write: false },
+                    native: {},
+                });
                 await startAdapter(harness);
             });
 
@@ -373,6 +382,9 @@ tests.integration(adapterRoot, {
                 const { native } = await harness.objects.getObjectAsync('system.adapter.heiko.0');
                 assert.equal(native.bind, '127.0.0.1');
                 assert.equal(native.port, 19191);
+                assert.ok(
+                    await harness.objects.getObjectAsync(fullId('Einstellungen.HeizKühlkreis1.KühlSolltemperatur')),
+                );
                 assert.equal(native.listenHost ?? null, null);
                 assert.equal(native.listenPort ?? null, null);
                 assert.equal(native.bridgeEnabled, false);
@@ -485,13 +497,13 @@ tests.integration(adapterRoot, {
                     fullId('Einstellungen.Schnelleinstellungen.EinAus'),
                 );
                 const catalogNumber = await harness.objects.getObjectAsync(
-                    fullId('Einstellungen.HeizKühlkreis1.KühlSolltemperatur'),
+                    fullId('Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur'),
                 );
                 assert.equal(objectCommon(power).type, 'boolean');
                 assert.equal(objectCommon(power).write, true);
                 assert.equal(power.native.parameterIndex, 0);
                 assert.equal(objectCommon(mode).type, 'number');
-                assert.equal(objectCommon(mode).role, 'level.mode');
+                assert.equal(objectCommon(mode).role, 'level');
                 assert.equal(objectCommon(tuo).type, 'number');
                 assert.ok(objectCommon(tuo).unit, 'realtime temperature keeps its unit');
                 assert.equal(tuo.native.protocolCommand, 'CMD01');
@@ -500,9 +512,9 @@ tests.integration(adapterRoot, {
                 assert.equal(objectCommon(catalogNumber).type, 'number');
 
                 for (const definition of PARAMETER_DEFINITIONS) {
-                    const object = await harness.objects.getObjectAsync(fullId(definition.stateId));
+                    const object = await harness.objects.getObjectAsync(fullId(portableId(definition.stateId)));
                     assert.deepEqual(
-                        objectCommon(object).name,
+                        coreLanguages(objectCommon(object).name),
                         {
                             en: definition.nameEn,
                             de: definition.name,
@@ -511,7 +523,7 @@ tests.integration(adapterRoot, {
                         `${definition.stateId}: language-selectable display name`,
                     );
                     assert.deepEqual(
-                        objectCommon(object).desc,
+                        coreLanguages(objectCommon(object).desc),
                         {
                             en: definition.descriptionEn,
                             de: definition.description,
@@ -524,8 +536,10 @@ tests.integration(adapterRoot, {
                     }
                 }
                 for (const section of PARAMETER_SECTIONS) {
-                    const object = await harness.objects.getObjectAsync(fullId(`Einstellungen.${section.id}`));
-                    assert.deepEqual(objectCommon(object).name, {
+                    const object = await harness.objects.getObjectAsync(
+                        fullId(portableId(`Einstellungen.${section.id}`)),
+                    );
+                    assert.deepEqual(coreLanguages(objectCommon(object).name), {
                         en: section.nameEn,
                         de: section.name,
                         pl: polishText(section.nameEn),
@@ -733,7 +747,7 @@ tests.integration(adapterRoot, {
                 );
                 assert.match(`${coolingReject.val}`, /numeric/i);
                 await harness.states.setStateAsync(fullId('control.lastError'), { val: '', ack: true });
-                await writeState(harness, 'Einstellungen.HeizKühlkreis1.KühlSolltemperatur', false);
+                await writeState(harness, 'Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur', false);
                 const catalogReject = await waitForState(
                     harness,
                     'control.lastError',
@@ -1615,7 +1629,7 @@ tests.integration(adapterRoot, {
                     'cloud write first-await pause',
                 );
                 const writesBefore = countFrames(unit.reader, 0x05);
-                await writeState(harness, 'Einstellungen.HeizKühlkreis1.KühlSolltemperatur', 22);
+                await writeState(harness, 'Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur', 22);
                 await waitForState(harness, 'control.lastResult', (value) => value === 'rejected');
                 assert.match(`${await getValue(harness, 'control.lastError')}`, /another.*control command/i);
                 assert.equal(countCloudRequests(requestLog, '/control'), 0);
@@ -1662,7 +1676,7 @@ tests.integration(adapterRoot, {
                     5_000,
                     'direct write first-await pause after cloud completion',
                 );
-                await writeState(harness, 'Einstellungen.HeizKühlkreis1.KühlSolltemperatur', 22);
+                await writeState(harness, 'Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur', 22);
                 await waitForState(harness, 'control.lastResult', (value) => value === 'rejected');
                 const beforeCloud = countCloudRequests(requestLog, '/control');
                 assert.equal(beforeCloud, 1);
@@ -1742,7 +1756,7 @@ tests.integration(adapterRoot, {
 
                     markPhase('direct-write-after-cloud-recovery');
                     const disconnectedDirectSequence = latestStateChangeSequence(lifecycleLog);
-                    await writeState(harness, 'Einstellungen.HeizKühlkreis1.KühlSolltemperatur', 22);
+                    await writeState(harness, 'Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur', 22);
                     await unit.reader.nextFrame(frameIs(0x05));
                     await waitForState(harness, 'control.lastResult', (value) => value === 'pending readback');
                     markPhase('cancel-direct-write-on-session-close');
@@ -1751,7 +1765,7 @@ tests.integration(adapterRoot, {
                     await waitForControlTaskSettled(
                         lifecycleLog,
                         disconnectedDirectSequence,
-                        'Einstellungen.HeizKühlkreis1.KühlSolltemperatur',
+                        'Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur',
                         'disconnected direct handler to release its reservation',
                     );
 

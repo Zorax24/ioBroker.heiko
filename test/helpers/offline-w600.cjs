@@ -3,6 +3,8 @@
 const net = require('node:net');
 const { extractFrames } = require('../../build/lib/protocol.js');
 
+const { PARAMETER_DEFINITIONS } = require('../../build/lib/parameter-catalog.js');
+
 const TEST_MN_A = Buffer.from('020000000001', 'hex');
 const TEST_MN_B = Buffer.from('020000000002', 'hex');
 
@@ -45,6 +47,12 @@ function makeRealtimeFrame({ mn = TEST_MN_A, identifier = 1, values = {}, validC
 
 function makeSettingsFrame({ mn = TEST_MN_A, identifier = 1, values = {}, validCrc = true } = {}) {
     const payload = Buffer.alloc(2 + 138 * 4);
+    // Keep unspecified synthetic fields within the documented catalog bounds.
+    for (const { settingIndex, min, max, states } of PARAMETER_DEFINITIONS) {
+        const firstChoice = states && Object.keys(states)[0];
+        const fallback = firstChoice === undefined ? Math.max(min ?? 0, Math.min(0, max ?? 0)) : Number(firstChoice);
+        payload.writeFloatLE(fallback, 2 + settingIndex * 4);
+    }
     for (const [index, value] of Object.entries(values)) {
         payload.writeFloatLE(value === null ? -99 : value, 2 + Number(index) * 4);
     }

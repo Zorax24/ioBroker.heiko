@@ -151,7 +151,9 @@ Use state IDs rather than display labels in scripts and visualizations. IDs are 
 
 State names, descriptions, and parameter groups are available in English, German and Polish. Select your ioBroker Admin language to see the corresponding display names. In Polish, examples include **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** and **Zadana temperatura zasilania bez krzywej grzewczej**. Selection labels include all three languages where applicable. Diagnostic messages remain in their existing English/German or vendor/operating-system language.
 
-Technical object IDs are not translated. For example, `Einstellungen.HeizKühlkreis1.KühlSolltemperatur` displays as **Cooling setpoint** in English, but its ID stays unchanged so scripts, aliases, history, and dashboards keep working. Use the display-name column in Admin when browsing the objects.
+Existing instances with the original parameter catalog keep their IDs. New instances use ASCII spelling, for example `Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur`. Use the actual ID in Admin when transferring scripts between instances.
+
+Existing technical object IDs are not translated. For example, `Einstellungen.HeizKühlkreis1.KühlSolltemperatur` displays as **Cooling setpoint** in English, but its ID stays unchanged so scripts, aliases, history, and dashboards keep working. Use the display-name column in Admin when browsing the objects.
 
 Before update or removal, back up ioBroker and record the instance configuration. For rollback, retain the previous adapter package and verify connection and telemetry freshness after restoring it. The `0.12.3` to `0.13.1` update and passive acceptance are recorded in [validation](docs/validation.md); no controls were actuated and rollback was not tested. Before removing an active bridge, restore the W600's previous network route if it depended on this adapter.
 
@@ -185,6 +187,7 @@ New instances discard raw frames by default. `retainRawFrames=false` suppresses 
 
 - Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
 - Disable upstream forwarding and raw-frame retention by default on new instances.
+- Use portable IDs on new instances and preserve existing parameter IDs. Translate object names and descriptions and align state roles with ioBroker.
 - Limit raw requests to reads and check frame shape and telemetry freshness.
 
 ### 0.13.2
