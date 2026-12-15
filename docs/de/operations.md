@@ -1,23 +1,12 @@
 # Installation und Betrieb
 
-[English](operations.md) | [Deutsch](operations.de.md)
+[English](../en/operations.md) | [Deutsch](operations.md)
 
 Diese Anleitung behandelt Installation und Betrieb des ioBroker-Adapters.
 
-Aktuelle Installationswege und Migration siehe [Schnellstart](../README.de.md#schnellstart). Das folgende Beispiel für 0.13.1 verwendet ältere Vorgaben mit aktiver Weiterleitung und Rohdatenspeicherung.
+## Installation über Admin
 
-## Lokales Releasepaket installieren
-
-Öffne die [Release-Seite `v0.13.1`](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.1) und lade `iobroker.heiko-0.13.1.tgz` und `SHA256SUMS` herunter. Prüfe vor der Installation die Prüfsumme. Falls GitHub eine Anmeldung verlangt, verwende ein Konto mit Zugriff auf das Repository. Tokens oder Zugangsdaten gehören nicht in Befehle, Adaptereinstellungen oder Supportberichte. Behalte das Archiv am Installationsort: npm vermerkt eine lokale Dateiabhängigkeit und kann das Paket bei späterer Paketpflege erneut benötigen.
-
-Der geprüfte lokale Paketweg verwendet das ioBroker-Controller-Projektverzeichnis; die Paketdatei muss dort liegen:
-
-```sh
-npm install --omit=dev ./iobroker.heiko-0.13.1.tgz
-iobroker add heiko --enabled false
-```
-
-Der lokale Tarball wurde in einer Debian-13-Entwicklungsinstanz für ioBroker installiert und einem Smoke-Test unterzogen. Ein separates Update von `0.12.3` auf `0.13.1` bestand die dokumentierten passiven Live-Verbindungs-/Ausleseprüfungen; Steuerungen wurden dabei nicht ausgelöst und die Live-Cloud-API wurde nicht getestet. Die Instanz wird deaktiviert angelegt. Lege vor dem Start die native Listener-Konfiguration über das etablierte ioBroker-Verfahren des Hosts fest und prüfe sie. Der Paketinstallationsweg über die Admin-Oberfläche war nicht Teil der dokumentierten Prüfungen. Umfang und Grenzen stehen unter [Validierung](validation.de.md).
+Im gewählten Repository nach **heiko** suchen. Erst nach der Aufnahme in diesen Katalog ist die Installation dort möglich. Vor dem Start Bindeadresse, Port, Weiterleitung und Rohdatenspeicherung prüfen. Bei einem Update die bestehende Instanz behalten. [Schnellstart](README.md#schnellstart)
 
 ## W600-Bridge konfigurieren
 
@@ -31,7 +20,7 @@ Nur erforderliche Verbindungen erlauben: W600 zum Adapter-Listener und bei aktiv
 
 Eine Bridge-Instanz pro Wärmepumpe verwenden und für jede Instanz auf demselben Host einen eigenen Listen-Port festlegen. Jedes W600 auf Host und Port seiner Instanz konfigurieren. Telemetrie mehrerer W600-Clients kann denselben Instanz-Namensraum nutzen; direkte Schreibzugriffe werden nur bei genau einer aktiven W600-Sitzung angenommen und bei Mehrdeutigkeit abgewiesen. Nach einer Wiederverbindung aktualisiert der erste erkannte CMD01- oder CMD02-Frame die Direkt-Schreibbereitschaft.
 
-`bridge.activeClients`, `info.connection`, `info.bridgeListening`, `meta.last_seen` und `bridge.upstreamConnected` zeigen verschiedene Teile des Verbindungspfads. Ein TCP-Socket allein belegt weder aktuelle Telemetrie noch einen aktiven Upstream. Bedingungen für direkte und Cloud-Schreibzugriffe stehen unter [Steuerungen](controls.de.md).
+`bridge.activeClients`, `info.connection`, `info.bridgeListening`, `meta.last_seen` und `bridge.upstreamConnected` zeigen verschiedene Teile des Verbindungspfads. Ein TCP-Socket allein belegt weder aktuelle Telemetrie noch einen aktiven Upstream. Bedingungen für direkte und Cloud-Schreibzugriffe stehen unter [Steuerungen](controls.md).
 
 ## Backup, Update, Rollback und Entfernung
 
@@ -39,12 +28,12 @@ Vor einem Update:
 
 1. Ein wiederherstellbares ioBroker-Backup erstellen und die Konfiguration der `heiko`-Instanz dokumentieren.
 2. Das vorherige Adapterpaket aufbewahren und die installierte Version notieren.
-3. Bei Updates von Versionen vor `0.12.0` Skripte, Aliase, Historien und Dashboards auf alte `parNN`-/`parameters.*`-IDs prüfen; der Katalog verwendet beschreibende `Einstellungen.*`-IDs.
-4. Das heruntergeladene Releasepaket prüfen und installieren und die Instanzkonfiguration vor dem Aktivieren kontrollieren.
+3. Skripte und Historien auf alte `parameters.*`-Pfade prüfen. Instanzen mit `Einstellungen.*` behalten ihre Pfade. Neue Instanzen verwenden `confirmedSettings.*`. Alte Objekte mit eigenen History-Einstellungen bleiben erhalten, erhalten aber keine neuen Messwerte.
+4. Das Update in Admin installieren und die Konfiguration vor dem Start prüfen.
 
 Die Aktivierung des Updates startet den Adapter neu und unterbricht W600-/Upstream-Verbindungen kurz. Diese Unterbrechung einplanen; nicht den gesamten ioBroker-Controller neu starten. Eine Mapping-Schema-Aktualisierung kann alte Telemetrie leeren, bis neue gültige Frames eintreffen. Nach dem Update Instanzgesundheit, Listener, W600-Verbindung, Telemetrieaktualität und Upstream getrennt prüfen. Abhängige Skripte und Steuerungen vor dem Fortsetzen von Automationen kontrollieren.
 
-Für einen Rollback das aufbewahrte Adapterpaket über einen lokalen Paketweg erneut installieren, bei Bedarf die Instanzkonfiguration wiederherstellen, neu starten und dieselben States prüfen. Ein Rollback von `0.13.1` wurde nicht getestet; siehe [Validierung](validation.de.md).
+Für eine Rückkehr die Sicherung der vorherigen Version samt Instanzkonfiguration wiederherstellen und die genannten Zustände prüfen. Die Rückkehr wurde nicht am Gerät getestet.
 
 Vor der Entfernung den W600-/Netzwerkpfad wiederherstellen, der vor der lokalen Bridge verwendet wurde, falls die Wärmepumpe für ihre MyHeatPump-Verbindung von diesem Adapter abhängt. Danach Instanz stoppen/deaktivieren und abhängige Skripte sowie Objektnutzer prüfen, bevor sie entfernt wird. Die Entfernung einer aktiven Bridge kann Telemetrie und App-Zugriff unterbrechen.
 

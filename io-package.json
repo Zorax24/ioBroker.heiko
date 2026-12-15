@@ -106,7 +106,12 @@
         "mode": "daemon",
         "type": "climate-control",
         "compact": true,
-        "connectionType": "local",
+        "connectionType": "cloud",
+        "docs": {
+            "en": "docs/en/README.md",
+            "de": "docs/de/README.md",
+            "pl": "docs/pl/README.md"
+        },
         "dataSource": "push",
         "adminUI": {
             "config": "json"

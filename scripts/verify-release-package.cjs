@@ -53,10 +53,17 @@ for (const entry of buildFiles) {
 for (const forbiddenPrefix of ['package/src/', 'package/test/', 'package/tests/', 'package/scripts/']) {
     assert.ok(!files.some((entry) => entry.startsWith(forbiddenPrefix)), `${forbiddenPrefix} must not be packaged`);
 }
+for (const locale of ['en', 'de', 'pl']) {
+    assert.equal(packagedIoPackage.common.docs?.[locale], `docs/${locale}/README.md`);
+}
 for (const required of [
     'package/README.md',
-    'package/README.de.md',
-    'package/README.pl.md',
+    'package/docs/en/README.md',
+    'package/docs/de/README.md',
+    'package/docs/pl/README.md',
+    'package/docs/en/guide.md',
+    'package/docs/de/guide.md',
+    'package/docs/pl/guide.md',
     'package/admin/i18n/pl.json',
     'package/build/lib/polish.js',
     'package/MAPPING.md',

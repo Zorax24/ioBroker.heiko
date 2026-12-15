@@ -6,7 +6,7 @@ Windows / Node.js 24.15.0 / lokaler js-controller 7.2.2: Build, Typprüfung und 
 
 `npm audit --omit=dev` meldete keine Schwachstellen in den Produktivabhängigkeiten. Die separate Controller-/Testumgebung meldete Abhängigkeitswarnungen (2 moderat, 16 hoch); unbeteiligte Abhängigkeitsupdates sind nicht Teil dieses Sprachupdates. Gitleaks-Funde im Release sind Feldbezeichnungen, keine ausgefüllten Gerätekennungen. Keine produktive Instanz, Hardware oder echte Cloud wurde für dieses Update angesprochen. Diagnosemeldungen behalten ihre bisherigen Sprachen. Die polnischen Texte wurden nicht unabhängig von einem muttersprachlichen Fachübersetzer geprüft. Die bisherigen Hardware-Nachweise unten beziehen sich auf 0.13.1.
 
-[English](validation.md) | [Deutsch](validation.de.md)
+[English](../en/validation.md) | [Deutsch](validation.md)
 
 **Version 0.13.1** · **Belegstand:** 2026-09-30
 
@@ -58,7 +58,7 @@ Die CI-Matrix umfasst fünf Jobs: Linux/Node.js 22/js-controller 6.0.11; Linux/N
 | Admin-Oberfläche | Der Paketinstallations-/Konfigurationsweg über Admin war nicht Teil der dokumentierten Prüfungen. |
 | Laufzeit/Plattform | Ergebnisse für andere Node.js-/Linux-/js-controller-Matrixkombinationen gelten je Commit; maßgeblich ist der Actions-Status des konkreten Commits, nicht die definierte Matrix. |
 | Upgrade/Rollback | Die Betriebsanleitung beschreibt Sicherung und Wiederherstellung; Erhalt benutzerspezifischer Aliase und ein produktives Rollback-Ergebnis sind durch diesen Beleg nicht nachgewiesen. |
-| Sicherheit/Rechte | Kein unabhängiges Sicherheitsaudit und keine Hardware-Zertifizierung. Rechte am vom Eigentümer bereitgestellten KI-Icon und an kurzen Hersteller-Optionsbezeichnungen wurden nicht unabhängig geklärt; siehe [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). |
+| Sicherheit/Rechte | Kein unabhängiges Sicherheitsaudit und keine Hardware-Zertifizierung. Rechte am vom Eigentümer bereitgestellten KI-Icon und an kurzen Hersteller-Optionsbezeichnungen wurden nicht unabhängig geklärt; siehe [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). |
 
 ## Umfang des Dependency-Audits
 
@@ -71,6 +71,6 @@ Am 2026-09-30 geprüfte Quellen:
 - [ioBroker-Richtlinien für Adapter-Repositories](https://github.com/ioBroker/ioBroker.repositories/blob/master/README.md).
 - [ioBroker-Laufzeitempfehlungen](https://raw.githubusercontent.com/ioBroker/ioBroker/master/versions.json): Node.js 22, 24 und 26 akzeptiert; 24 empfohlen; npm 11 empfohlen.
 - [HEIKO-Wärmepumpeninformationen](https://heiko.pl/en/kategoria-produktu/heat-pumps/) (Hersteller-Produktreferenz).
-- Herkunft von Protokoll-/Katalogzuordnungen und Grenzen nicht belegter Interpretationen stehen in [MAPPING.md](../MAPPING.md); vom Adapter verwendeter Hersteller-Endpunkt: `www.myheatpump.com:18899`.
+- Herkunft von Protokoll-/Katalogzuordnungen und Grenzen nicht belegter Interpretationen stehen in [MAPPING.md](../../MAPPING.md); vom Adapter verwendeter Hersteller-Endpunkt: `www.myheatpump.com:18899`.
 
-Der Quellcode behält die bestehende MIT-Lizenz und den erforderlichen Copyright-Hinweis; siehe [LICENSE](../LICENSE). Herstellernamen und Protokollkonstanten kennzeichnen Interoperabilitätsziele und bedeuten weder Unterstützung noch Zertifizierung.
+Der Quellcode behält die bestehende MIT-Lizenz und den erforderlichen Copyright-Hinweis; siehe [LICENSE](../../LICENSE). Herstellernamen und Protokollkonstanten kennzeichnen Interoperabilitätsziele und bedeuten weder Unterstützung noch Zertifizierung.

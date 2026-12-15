@@ -6,7 +6,12 @@ const path = require('node:path');
 const { MyHeatPumpCloudClient, MyHeatPumpCloudError } = require('../build/lib/cloud.js');
 const { normalizeDirectCoolingTarget } = require('../build/lib/control.js');
 const { PARAMETER_BY_STATE_ID, normalizeConfirmedParameterValue } = require('../build/lib/parameter-catalog.js');
-const { PARAMETER_DEFINITIONS, PARAMETER_SECTIONS, portableId } = require('../build/lib/parameter-catalog.js');
+const {
+    PARAMETER_DEFINITIONS,
+    PARAMETER_SECTIONS,
+    portableId,
+    parameterIdResolver,
+} = require('../build/lib/parameter-catalog.js');
 const { OBJECT_LOCALIZATION } = require('../build/lib/object-localization.js');
 const { REALTIME_FIELDS, SETTINGS_FIELDS } = require('../build/lib/definition.js');
 const { polishText, polishStates } = require('../build/lib/polish.js');
@@ -19,7 +24,24 @@ const {
 } = require('./helpers/offline-w600.cjs');
 
 describe('offline regressions', () => {
-    it('keeps new parameter IDs unique and portable without altering the historical catalog', () => {
+    it('uses one stable ID per field in fresh, ASCII and original namespaces', () => {
+        const english = parameterIdResolver([]);
+        const ascii = parameterIdResolver(['Einstellungen.AnzahlBestaetigteParameter']);
+        const original = parameterIdResolver(['Einstellungen.AnzahlBestätigteParameter']);
+        const ids = new Set();
+        for (const field of PARAMETER_DEFINITIONS) {
+            assert.equal(ascii(field.stateId), portableId(field.stateId));
+            assert.equal(original(field.stateId), field.stateId);
+            const id = english(field.stateId);
+            assert.equal(id, `confirmedSettings.${field.legacySectionId}.par${String(field.number).padStart(3, '0')}`);
+            ids.add(id.toLowerCase());
+        }
+        assert.equal(ids.size, 128);
+        assert.equal(english('Einstellungen.HeizKühlkreis1.HeizkurveAktivieren'), 'confirmedSettings.circuit1.par024');
+        assert.equal(parameterIdResolver(['confirmedSettings.circuit1.par023'])('Einstellungen'), 'confirmedSettings');
+    });
+
+    it('keeps ASCII parameter IDs unique and portable without altering the historical catalog', () => {
         const ids = PARAMETER_DEFINITIONS.map(({ stateId }) => portableId(stateId));
         assert.equal(new Set(ids).size, 128);
         assert.ok(ids.every((id) => /^[A-Za-z0-9_.-]+$/.test(id)));

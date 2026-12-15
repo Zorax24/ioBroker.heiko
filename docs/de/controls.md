@@ -1,6 +1,6 @@
 # Steuerungen und State-Semantik
 
-[English](controls.md) | [Deutsch](controls.de.md)
+[English](../en/controls.md) | [Deutsch](controls.md)
 
 Diese Seite beschreibt die ioBroker-Steuerungen des Adapters. Schreibzugriffe können den realen Wärmepumpenbetrieb ändern. Der Adapter ist keine Sicherheitseinrichtung; die passive Live-Verbindungs-/Ausleseprüfung validiert weder Aktorik noch Sicherheit einer konkreten Anlage.
 
@@ -33,9 +33,9 @@ Ein Direktzugriff gilt erst als bestätigt, wenn nach dem Schreibbefehl auf ders
 
 ## Expertenparameter
 
-`Einstellungen.*` ordnet 128 benannte Formularfelder CMD02-Positionen zu; 125 sind schreibbar, `par2`, `par3` und `par138` sind schreibgeschützte Versionsfelder. Der Katalog prüft vor CMD05 numerische Minima/Maxima, Ganzzahligkeit, Boolean-Werte oder Auswahloptionen.
+`confirmedSettings.*` (bei vorhandenen Instanzen auch `Einstellungen.*`) ordnet 128 benannte Formularfelder CMD02-Positionen zu; 125 sind schreibbar, `par2`, `par3` und `par138` sind schreibgeschützte Versionsfelder. Der Katalog prüft vor CMD05 numerische Minima/Maxima, Ganzzahligkeit, Boolean-Werte oder Auswahloptionen.
 
-Expertenzugriffe verwenden ein sechs Byte langes Parameter-Payload (`uint16le(index)`, danach `float32le(value)`) und warten bis zu 12 Sekunden auf ein passendes CMD02-Readback derselben Sitzung. Exakte `Einstellungen.*`-Pfade aus dem Objektbaum oder [MAPPING.md](../MAPPING.md) nutzen. Keine `parN`-IDs erraten, Kataloggrenzen nicht durch Raw-Hex umgehen und keine Grenzen eines anderen Modells/Reglers übernehmen. Nicht zugeordnete oder unbenannte Felder bleiben schreibgeschützt.
+Expertenzugriffe verwenden ein sechs Byte langes Parameter-Payload (`uint16le(index)`, danach `float32le(value)`) und warten bis zu 12 Sekunden auf ein passendes CMD02-Readback derselben Sitzung. Exakte `confirmedSettings.*` (bei vorhandenen Instanzen auch `Einstellungen.*`)-Pfade aus dem Objektbaum oder [MAPPING.md](../../MAPPING.md) nutzen. Keine `parN`-IDs erraten, Kataloggrenzen nicht durch Raw-Hex umgehen und keine Grenzen eines anderen Modells/Reglers übernehmen. Nicht zugeordnete oder unbenannte Felder bleiben schreibgeschützt.
 
 Direkte und Experten-Schreibzugriffe sind standardmäßig deaktiviert. Ihr lokales Protokollverhalten wurde in Software-Integrationstests geprüft; der Betrieb an einer konkreten Wärmepumpe wurde nicht physisch getestet. Zielgerät, Wert, Betriebsart, frisches Readback und unabhängige Schutzmaßnahmen vor einer Aktivierung prüfen.
 

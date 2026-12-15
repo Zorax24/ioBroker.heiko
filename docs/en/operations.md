@@ -1,23 +1,12 @@
 # Installation And Operations
 
-[English](operations.md) | [Deutsch](operations.de.md)
+[English](operations.md) | [Deutsch](../de/operations.md)
 
 This guide covers installing and operating the ioBroker adapter.
 
-See [Quick Start](../README.md#quick-start) for current installation and migration. The historical 0.13.1 example below enabled forwarding and raw-frame retention by default.
+## Install in Admin
 
-## Install The Local Release Package
-
-Open the [`v0.13.1` release page](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.1) and download `iobroker.heiko-0.13.1.tgz` and `SHA256SUMS`. Verify the checksum before installation. If GitHub requests sign-in, use an account with repository access. Do not place tokens or account credentials in commands, adapter settings, or support reports. Keep the archive at its installed location: npm records a local-file dependency and may need it again during package maintenance.
-
-The tested local package route uses the ioBroker controller project directory and the package file in that directory:
-
-```sh
-npm install --omit=dev ./iobroker.heiko-0.13.1.tgz
-iobroker add heiko --enabled false
-```
-
-The local tarball was installed and smoke-checked in a Debian 13 development ioBroker instance. A separate `0.12.3` to `0.13.1` update passed the documented live passive connection/readout checks; this did not actuate controls or test the live cloud API. The instance is added disabled. Before starting it, set and review the native listener configuration using the host's established ioBroker configuration procedure. The Admin UI package-install workflow was not part of the documented checks. See [validation](validation.md) for the evidence scope and limits.
+Search for **heiko** in the selected repository. Installation there requires a catalog listing. Check the listener address, port, forwarding and raw data retention before startup. Keep your existing instance when updating. See [Quick Start](../../README.md#quick-start).
 
 ## Configure The W600 Bridge
 
@@ -39,12 +28,12 @@ Before updating:
 
 1. Create a restorable ioBroker backup and record the `heiko` instance configuration.
 2. Retain the previous adapter package and note the installed version.
-3. When upgrading from before `0.12.0`, check scripts, aliases, history, and dashboards for legacy `parNN`/`parameters.*` IDs; the catalog uses descriptive `Einstellungen.*` IDs.
-4. Verify and install the downloaded release package and review the instance configuration before enabling it.
+3. Check scripts and history for legacy `parameters.*` paths. Existing `Einstellungen.*` paths remain unchanged. New instances use `confirmedSettings.*`. Obsolete objects with custom settings are preserved but no longer updated.
+4. Update through Admin and check the instance configuration before startup.
 
 Activating an update restarts the adapter and briefly interrupts W600/upstream connections. Schedule that interruption; do not restart the entire ioBroker controller. A mapping-schema update may clear old telemetry until the next valid frames arrive. After an update, verify instance health, listener state, W600 connectivity, telemetry freshness, and upstream state separately. Review dependent scripts and controls before resuming automations.
 
-For rollback, reinstall the retained adapter package using a local package procedure, restore the instance configuration if needed, restart, and check the same states. A rollback from `0.13.1` was not tested; see [validation](validation.md).
+For rollback, restore the backup containing the previous version and its instance configuration, then verify the same states. Rollback has not been tested on hardware.
 
 Before removal, restore the W600/network path that preceded the local bridge if the heat pump depends on this adapter for its MyHeatPump connection. Then stop/disable the instance and check dependent scripts and object consumers before removing it. Removing a bridge that is still in the active path can interrupt telemetry and app access.
 

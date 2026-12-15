@@ -11,7 +11,7 @@ import {
 import {
     normalizeConfirmedParameterValue,
     PARAMETER_BY_SETTING_INDEX,
-    portableId,
+    parameterIdResolver,
     PARAMETER_DEFINITIONS,
     PARAMETER_SECTIONS,
     parameterStateValue,
@@ -311,8 +311,17 @@ function localizedStateDescription(
     });
 }
 
+function hasCustomSettings(common: object): boolean {
+    return 'custom' in common && !!common.custom && Object.keys(common.custom).length > 0;
+}
+
+function logError(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error);
+    return message.split(' / ')[0];
+}
+
 class Heiko extends utils.Adapter {
-    private parameterId = portableId;
+    private parameterId = parameterIdResolver([]);
     private parameters = PARAMETER_DEFINITIONS;
     private parametersById = new Map<string, ConfirmedParameterDefinition>();
     private bridgeServer: net.Server | null = null;
@@ -370,7 +379,7 @@ class Heiko extends utils.Adapter {
             (error: unknown) => {
                 this.controlTasks.delete(task);
                 if (!this.unloading) {
-                    this.log.warn(`Background adapter task failed: ${this.errorMessage(error)}`);
+                    this.log.warn(`Background adapter task failed: ${logError(error)}`);
                 }
             },
         );
@@ -387,10 +396,8 @@ class Heiko extends utils.Adapter {
                 native: { bind: this.config.bind, port: this.config.port, listenHost: null, listenPort: null },
             });
         }
-        // Never rename IDs underneath existing scripts, aliases or history.
-        if (await this.getObjectAsync('Einstellungen.AnzahlBestätigteParameter')) {
-            this.parameterId = (id) => id;
-        }
+        const objects = await this.getAdapterObjectsAsync();
+        this.parameterId = parameterIdResolver(Object.keys(objects).map((id) => id.slice(this.namespace.length + 1)));
         this.parameters = PARAMETER_DEFINITIONS.map((definition) => ({
             ...definition,
             stateId: this.parameterId(definition.stateId),
@@ -399,17 +406,17 @@ class Heiko extends utils.Adapter {
         this.parametersById = new Map(this.parameters.map((definition) => [definition.stateId, definition]));
         await this.ensureObjects();
         await this.clearRetainedFrameDataWhenDisabled();
-        await this.migrateLegacyParameterObjects();
+        await this.migrateLegacyParameterObjects(objects);
         await this.restoreCloudCmd05History();
         await this.removeLegacyExternalInputObjects();
-        await this.removeObsoleteTelemetryObjects();
+        await this.removeObsoleteTelemetryObjects(objects);
         await this.migrateMappingStateValues();
         await this.invalidateTelemetry('realtime');
         await this.invalidateTelemetry('settings');
         await this.setStateChangedAsync('control.deviceOnline', null, true);
         await this.subscribeStatesAsync('command.*');
         await this.subscribeStatesAsync('control.*');
-        await this.subscribeStatesAsync('Einstellungen.*');
+        await this.subscribeStatesAsync(`${this.parameterId('Einstellungen')}.*`);
         await this.setStateAsync('info.connection', { val: false, ack: true, q: 0 });
         await this.setStateAsync('info.bridgeListening', { val: false, ack: true, q: 0 });
         await this.setStateAsync('info.lastError', { val: '', ack: true, q: 0 });
@@ -453,9 +460,7 @@ class Heiko extends utils.Adapter {
             if (this.readyTask) {
                 const [readyResult] = await Promise.allSettled([this.readyTask]);
                 if (readyResult.status === 'rejected') {
-                    this.log.error(
-                        `Adapter startup did not complete before unload: ${this.errorMessage(readyResult.reason)}`,
-                    );
+                    this.log.error(`Adapter startup did not complete before unload: ${logError(readyResult.reason)}`);
                 }
             }
 
@@ -487,7 +492,7 @@ class Heiko extends utils.Adapter {
                 this.setStateChangedAsync('control.available', false, true),
             ]);
         } catch (error) {
-            this.log.error(`Error during unload: ${this.errorMessage(error)}`);
+            this.log.error(`Error during unload: ${logError(error)}`);
         } finally {
             callback();
         }
@@ -501,7 +506,7 @@ class Heiko extends utils.Adapter {
             this.trackControlTask(this.setStateChangedAsync('info.bridgeListening', false, true));
             this.trackControlTask(this.setStateChangedAsync('bridge.status', 'invalid listener configuration', true));
             this.trackControlTask(this.setStateChangedAsync('info.lastError', bilingualRuntimeError(message), true));
-            this.log.error(message);
+            this.log.error(logError(message));
             return;
         }
         const { host: listenHost, port: listenPort } = listenEndpoint;
@@ -519,7 +524,7 @@ class Heiko extends utils.Adapter {
             this.trackControlTask(this.setStateChangedAsync('info.connection', false, true));
             this.trackControlTask(this.setStateChangedAsync('info.bridgeListening', false, true));
             this.trackControlTask(this.setStateChangedAsync('info.lastError', message, true));
-            this.log.error(message);
+            this.log.error(logError(message));
         });
 
         this.bridgeServer.listen(listenPort, listenHost, () => {
@@ -607,7 +612,7 @@ class Heiko extends utils.Adapter {
         } else if (upstreamEnabled) {
             const message = 'Invalid upstream host or port; W600 local telemetry remains available';
             this.trackControlTask(this.setStateChangedAsync('bridge.lastUpstreamError', message, true));
-            this.log.warn(message);
+            this.log.warn(logError(message));
         }
     }
 
@@ -707,7 +712,7 @@ class Heiko extends utils.Adapter {
                 this.setStateChangedAsync('bridge.upstreamConnected', this.hasConnectedUpstream(), true),
             );
             this.trackControlTask(this.updateCloudWriteReadiness());
-            this.log.warn(message);
+            this.log.warn(logError(message));
         });
     }
 
@@ -847,7 +852,7 @@ class Heiko extends utils.Adapter {
         }
         if (session.queuedBytes + chunk.length > MAX_QUEUED_BRIDGE_BYTES) {
             const message = `Bridge decode queue exceeded ${MAX_QUEUED_BRIDGE_BYTES} bytes; closing ${direction} session`;
-            this.log.warn(message);
+            this.log.warn(logError(message));
             const socket = direction === 'unit_to_cloud' ? session.unitSocket : session.upstreamSocket;
             socket?.destroy(new Error(message));
             return;
@@ -862,7 +867,7 @@ class Heiko extends utils.Adapter {
             })
             .catch((error: unknown) => {
                 if (!session.closed) {
-                    this.log.warn(`Could not process ${direction} frame data: ${this.errorMessage(error)}`);
+                    this.log.warn(`Could not process ${direction} frame data: ${logError(error)}`);
                 }
             })
             .finally(() => {
@@ -1165,7 +1170,7 @@ class Heiko extends utils.Adapter {
                     continue;
                 }
                 if (value === null) {
-                    await this.removeUnavailableRealtimeState(field.semanticId);
+                    await this.markRealtimeUnavailable(field.semanticId);
                 } else {
                     semanticValues[field.semanticId] = value;
                     await this.ensureRealtimeState(field);
@@ -1640,7 +1645,7 @@ class Heiko extends utils.Adapter {
                     status: 'success - confirmed by CMD02',
                 }),
             );
-            this.log.info(`Direct W600 control confirmed by CMD02: ${command}`);
+            this.log.info(`Direct W600 control confirmed by CMD02 at index ${request.parameterIndex}`);
         } catch (error) {
             if (pendingWrite && this.pendingDirectWrite === pendingWrite) {
                 this.cancelPendingDirectWrite(pendingWrite, new Error(this.errorMessage(error)));
@@ -1668,7 +1673,7 @@ class Heiko extends utils.Adapter {
                     error: message,
                 }),
             );
-            this.log.warn(`Direct W600 control failed: ${message}`);
+            this.log.warn(`Direct W600 control failed: ${logError(error)}`);
         }
     }
 
@@ -1766,7 +1771,7 @@ class Heiko extends utils.Adapter {
             const task = this.handleDecodedFrame(extractFrames(frame).frames[0], 'adapter_to_unit').catch(
                 (error: unknown) => {
                     if (!this.unloading) {
-                        this.log.warn(`Could not record direct settings request: ${this.errorMessage(error)}`);
+                        this.log.warn(`Could not record direct settings request: ${logError(error)}`);
                     }
                 },
             );
@@ -1781,7 +1786,7 @@ class Heiko extends utils.Adapter {
         const displayMessage = bilingualRuntimeError(message);
         await this.setStateChangedAsync('control.lastError', displayMessage, true);
         await this.restoreDirectWriteState(localId);
-        this.log.warn(`Direct W600 control write rejected: ${displayMessage}`);
+        this.log.warn('Direct W600 control write rejected. See control.lastError for details.');
     }
 
     private async restoreDirectWriteState(localId: string): Promise<void> {
@@ -1914,7 +1919,7 @@ class Heiko extends utils.Adapter {
             }
             await this.clearCloudControlValues();
             await this.updateCloudWriteReadiness();
-            this.log.warn(`MyHeatPump cloud synchronization failed: ${message}`);
+            this.log.warn(`MyHeatPump cloud synchronization failed: ${logError(error)}`);
         } finally {
             this.cloudSyncInProgress = false;
         }
@@ -2148,7 +2153,7 @@ class Heiko extends utils.Adapter {
                 }),
             );
             await this.restoreCloudControlState(localId);
-            this.log.warn(`MyHeatPump control command failed: ${message}`);
+            this.log.warn(`MyHeatPump control command failed: ${logError(error)}`);
         }
     }
 
@@ -2226,7 +2231,7 @@ class Heiko extends utils.Adapter {
             return;
         }
         await this.restoreCloudControlState(localId);
-        this.log.warn(`MyHeatPump control write rejected: ${displayMessage}`);
+        this.log.warn('MyHeatPump control write rejected. See control.lastError for details.');
     }
 
     private async restoreCloudControlState(localId: WritableCloudControlId): Promise<void> {
@@ -2702,13 +2707,7 @@ class Heiko extends utils.Adapter {
     private async ensureObjects(): Promise<void> {
         await this.ensureChannel('info', 'Info');
         await this.ensureBooleanState('info.connection', 'W600 connected', 'indicator.connected', true, false);
-        await this.ensureBooleanState(
-            'info.bridgeListening',
-            'Bridge listener active',
-            'indicator.connected',
-            true,
-            false,
-        );
+        await this.ensureBooleanState('info.bridgeListening', 'Bridge listener active', 'indicator', true, false);
         await this.ensureStringState('info.lastError', 'Last error', 'text', true, false);
 
         await this.ensureChannel('bridge', 'TCP bridge');
@@ -2952,7 +2951,7 @@ class Heiko extends utils.Adapter {
         }
         await this.ensureStringState('settings.rawJson', 'CMD02 Rohwerte JSON', 'json', true, false);
 
-        await this.ensureChannel('Einstellungen', 'Bestätigte Einstellungen');
+        await this.ensureChannel(this.parameterId('Einstellungen'), 'Bestätigte Einstellungen');
         for (const section of PARAMETER_SECTIONS) {
             await this.ensureChannel(this.parameterId(`Einstellungen.${section.id}`), {
                 de: section.name,
@@ -2971,7 +2970,7 @@ class Heiko extends utils.Adapter {
             false,
         );
         await this.ensureNumberState(
-            'Einstellungen.AnzahlSchreibbareParameter',
+            this.parameterId('Einstellungen.AnzahlSchreibbareParameter'),
             'Anzahl direkt schreibbarer Parameter',
             'value',
             undefined,
@@ -2984,7 +2983,7 @@ class Heiko extends utils.Adapter {
             true,
         );
         await this.setStateAsync(
-            'Einstellungen.AnzahlSchreibbareParameter',
+            this.parameterId('Einstellungen.AnzahlSchreibbareParameter'),
             PARAMETER_DEFINITIONS.filter((definition) => definition.writable).length,
             true,
         );
@@ -3056,21 +3055,9 @@ class Heiko extends utils.Adapter {
             true,
             false,
         );
-        await this.ensureBooleanState(
-            'control.available',
-            'Cloud control available',
-            'indicator.connected',
-            true,
-            false,
-        );
+        await this.ensureBooleanState('control.available', 'Cloud control available', 'indicator', true, false);
         await this.ensureBooleanState('control.writesEnabled', 'Cloud writes enabled', 'indicator', true, false);
-        await this.ensureBooleanState(
-            'control.writeReady',
-            'Any confirmed write path ready',
-            'indicator.connected',
-            true,
-            false,
-        );
+        await this.ensureBooleanState('control.writeReady', 'Any confirmed write path ready', 'indicator', true, false);
         await this.ensureBooleanState(
             'control.directWritesEnabled',
             'Direct W600 writes enabled',
@@ -3081,7 +3068,7 @@ class Heiko extends utils.Adapter {
         await this.ensureBooleanState(
             'control.directWriteReady',
             'Direct W600 write path ready',
-            'indicator.connected',
+            'indicator',
             true,
             false,
         );
@@ -3096,7 +3083,7 @@ class Heiko extends utils.Adapter {
         await this.ensureReadOnlyBooleanState(
             'control.deviceOnline',
             'MyHeatPump device online',
-            'indicator.connected',
+            'indicator',
             'Online state reported by the official MyHeatPump cloud.',
             { source: 'MyHeatPump cloud API' },
         );
@@ -3198,7 +3185,7 @@ class Heiko extends utils.Adapter {
                 'heatingSetpoint',
                 'coolingSetpoint',
                 'hotWaterSetpoint',
-                'Einstellungen.* (125 schreibbar)',
+                `${this.parameterId('Einstellungen')}.* (125 writable)`,
             ]),
             ack: true,
         });
@@ -3239,26 +3226,20 @@ class Heiko extends utils.Adapter {
     }
 
     private async removeLegacyExternalInputObjects(): Promise<void> {
-        for (const id of [`info.${'m'}qttConnected`]) {
-            const object = await this.getObjectAsync(id);
-            if (!object) {
-                continue;
-            }
-            try {
-                await this.delObjectAsync(id);
-            } catch (error) {
-                this.log.debug(`Could not remove legacy object ${id}: ${this.errorMessage(error)}`);
-            }
-        }
+        await this.deleteObjectIfExists(`info.${'m'}qttConnected`);
     }
 
-    private async migrateLegacyParameterObjects(): Promise<void> {
+    private async migrateLegacyParameterObjects(objects: Record<string, ioBroker.AdapterScopedObject>): Promise<void> {
         if (!(await this.getObjectAsync('parameters'))) {
             return;
         }
 
         let migratedValues = 0;
         for (const definition of this.parameters) {
+            // A retained legacy tree must never replay stale data after the new reading expires.
+            if (objects[`${this.namespace}.${definition.stateId}`]) {
+                continue;
+            }
             const legacyState = await this.getStateAsync(definition.legacyStateId);
             const currentState = await this.getStateAsync(definition.stateId);
             if (
@@ -3272,16 +3253,14 @@ class Heiko extends utils.Adapter {
             }
         }
 
-        await this.deleteObjectTree('parameters');
-        this.log.info(
-            `Migrated ${migratedValues} parameter values to descriptive German object IDs and removed the legacy parNNN tree`,
-        );
+        await this.deleteObjectTree('parameters', objects);
+        this.log.info(`Migrated ${migratedValues} legacy parameter values`);
     }
 
-    private async removeObsoleteTelemetryObjects(): Promise<void> {
-        await this.deleteObjectTree('faults');
-        await this.deleteObjectTree('realtime.raw');
-        await this.deleteObjectTree('sniffer');
+    private async removeObsoleteTelemetryObjects(objects: Record<string, ioBroker.AdapterScopedObject>): Promise<void> {
+        await this.deleteObjectTree('faults', objects);
+        await this.deleteObjectTree('realtime.raw', objects);
+        await this.deleteObjectTree('sniffer', objects);
 
         const obsoleteIds = [
             ...OBSOLETE_REALTIME_STATE_IDS.map((id) => `realtime.${id}`),
@@ -3357,6 +3336,7 @@ class Heiko extends utils.Adapter {
             return;
         }
         const id = `realtime.${field.semanticId}`;
+        this.unavailableRealtimeStates.delete(id);
         if (this.ensuredRealtimeStates.has(id)) {
             return;
         }
@@ -3376,53 +3356,52 @@ class Heiko extends utils.Adapter {
             },
         );
         this.ensuredRealtimeStates.add(id);
-        this.unavailableRealtimeStates.delete(id);
     }
 
-    private async removeUnavailableRealtimeState(semanticId: string): Promise<void> {
+    private async markRealtimeUnavailable(semanticId: string): Promise<void> {
         const id = `realtime.${semanticId}`;
         if (this.unavailableRealtimeStates.has(id)) {
             return;
         }
-        await this.deleteObjectIfExists(id);
-        this.ensuredRealtimeStates.delete(id);
+        // A missing reading is not a removed sensor. Preserve metadata, history and aliases.
+        if (this.ensuredRealtimeStates.has(id) || (await this.getObjectAsync(id))?.type === 'state') {
+            await this.setStateChangedAsync(id, null, true);
+        }
         this.unavailableRealtimeStates.add(id);
     }
 
-    private async deleteObjectTree(id: string): Promise<void> {
-        const states = await this.getStatesAsync(`${id}.*`);
-        for (const stateId of Object.keys(states)) {
-            await this.deleteStateIfExists(stateId);
-        }
-        await this.deleteStateIfExists(id);
-        if (!(await this.getObjectAsync(id))) {
+    private async deleteObjectTree(id: string, objects: Record<string, ioBroker.AdapterScopedObject>): Promise<void> {
+        // Use the startup snapshot of definitions, including children without a current value.
+        const root = `${this.namespace}.${id}`;
+        const members = Object.entries(objects).filter(([key]) => key === root || key.startsWith(`${root}.`));
+        if (members.some(([, object]) => hasCustomSettings(object.common))) {
+            this.log.info(`Keeping obsolete tree ${id} because it contains custom settings`);
             return;
         }
-        try {
-            await this.delObjectAsync(id, { recursive: true });
-        } catch (error) {
-            this.log.debug(`Could not remove obsolete object tree ${id}: ${this.errorMessage(error)}`);
+        // Never recursively delete a child that appeared after the snapshot.
+        const ids = members.map(([key]) => key.slice(this.namespace.length + 1)).sort((a, b) => b.length - a.length);
+        for (const localId of ids) {
+            if (!(await this.deleteObjectIfExists(localId))) {
+                return;
+            }
         }
     }
 
-    private async deleteObjectIfExists(id: string): Promise<void> {
-        await this.deleteStateIfExists(id);
-        if (!(await this.getObjectAsync(id))) {
-            return;
+    private async deleteObjectIfExists(id: string): Promise<boolean> {
+        const object = await this.getObjectAsync(id);
+        if (!object) {
+            return true;
+        }
+        if (hasCustomSettings(object.common)) {
+            this.log.info(`Keeping obsolete object ${id} because it has custom settings`);
+            return false;
         }
         try {
             await this.delObjectAsync(id);
+            return true;
         } catch (error) {
-            this.log.debug(`Could not remove obsolete object ${id}: ${this.errorMessage(error)}`);
-        }
-    }
-
-    private async deleteStateIfExists(id: string): Promise<void> {
-        const localId = id.startsWith(`${this.namespace}.`) ? id.slice(this.namespace.length + 1) : id;
-        try {
-            await this.delStateAsync(localId);
-        } catch (error) {
-            this.log.debug(`Could not remove obsolete state ${id}: ${this.errorMessage(error)}`);
+            this.log.debug(`Could not remove obsolete object ${id}: ${logError(error)}`);
+            return false;
         }
     }
 
@@ -3613,7 +3592,7 @@ class Heiko extends utils.Adapter {
         const displayMessage = bilingualRuntimeError(message);
         await this.setStateChangedAsync('command.lastError', displayMessage, true);
         await this.setStateChangedAsync('info.lastError', displayMessage, true);
-        this.log.warn(displayMessage);
+        this.log.warn(logError(message));
     }
 
     private errorMessage(error: unknown): string {

@@ -360,6 +360,15 @@ export function translatedText(text: BilingualText): BilingualText {
 }
 
 function localizationKey(id: string): string {
+    if (id === 'confirmedSettings') {
+        return 'Einstellungen';
+    }
+    if (id === 'confirmedSettings.parameterCount') {
+        return 'Einstellungen.AnzahlBestätigteParameter';
+    }
+    if (id === 'confirmedSettings.writableCount') {
+        return 'Einstellungen.AnzahlSchreibbareParameter';
+    }
     return id === 'Einstellungen.AnzahlBestaetigteParameter' ? 'Einstellungen.AnzahlBestätigteParameter' : id;
 }
 

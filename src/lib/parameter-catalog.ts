@@ -102,7 +102,7 @@ export function parameterStateValue(
     return definition.type === 'boolean' ? value !== 0 : value;
 }
 
-/** New instances use portable IDs. Existing namespaces keep their original spelling. */
+/** ASCII spelling used by existing installations. */
 export function portableId(id: string): string {
     return id
         .replaceAll('ä', 'ae')
@@ -112,4 +112,34 @@ export function portableId(id: string): string {
         .replaceAll('Ö', 'Oe')
         .replaceAll('Ü', 'Ue')
         .replaceAll('ß', 'ss');
+}
+
+/** Choose a single writable tree. Never create a second write path during an upgrade. */
+export function parameterIdResolver(existingIds: readonly string[]): (id: string) => string {
+    if (existingIds.some((id) => id === 'Einstellungen' || id.startsWith('Einstellungen.'))) {
+        return existingIds.some((id) => id.startsWith('Einstellungen.') && portableId(id) !== id)
+            ? (id) => id
+            : portableId;
+    }
+
+    // Stable technical IDs from the protocol catalog, independent of translated names.
+    const ids = new Map<string, string>([
+        ['Einstellungen', 'confirmedSettings'],
+        ['Einstellungen.AnzahlBestätigteParameter', 'confirmedSettings.parameterCount'],
+        ['Einstellungen.AnzahlSchreibbareParameter', 'confirmedSettings.writableCount'],
+    ]);
+    for (const section of PARAMETER_SECTIONS) {
+        ids.set(section.id, section.legacyId);
+        ids.set(`Einstellungen.${section.id}`, `confirmedSettings.${section.legacyId}`);
+    }
+    for (const definition of PARAMETER_DEFINITIONS) {
+        ids.set(definition.stateId, definition.legacyStateId.replace(/^parameters\./, 'confirmedSettings.'));
+    }
+    return (id) => {
+        const mapped = ids.get(id);
+        if (!mapped) {
+            throw new Error(`Missing parameter ID mapping for ${id}`);
+        }
+        return mapped;
+    };
 }
