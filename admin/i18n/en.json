@@ -11,7 +11,7 @@
     "fallbackIdentifier": "Fallback frame identifier",
     "controlEnabled": "Enable adapter control commands",
     "directWritesEnabled": "Send confirmed direct commands (one active W600 only)",
-    "allowRawHexControl": "Allow raw hex control command",
+    "allowRawHexControl": "Allow read-only raw hex requests (CMD06/CMD07 only)",
     "retainRawFrames": "Retain raw frames and payloads in states",
     "cloudControlEnabled": "Enable MyHeatPump cloud integration",
     "cloudWritesEnabled": "Explicitly allow MyHeatPump cloud writes",

@@ -11,7 +11,7 @@
     "fallbackIdentifier": "Zapasowy identyfikator ramki",
     "controlEnabled": "Włącz polecenia sterujące adaptera",
     "directWritesEnabled": "Wysyłaj potwierdzone polecenia bezpośrednie (tylko jedno aktywne W600)",
-    "allowRawHexControl": "Zezwalaj na wysyłanie surowych ramek szesnastkowych",
+    "allowRawHexControl": "Zezwalaj tylko na szesnastkowe zapytania odczytu (CMD06/CMD07)",
     "retainRawFrames": "Zachowuj surowe ramki i dane w stanach",
     "cloudControlEnabled": "Włącz integrację z chmurą MyHeatPump",
     "cloudWritesEnabled": "Zezwalaj jawnie na zapis przez chmurę MyHeatPump",

@@ -11,7 +11,7 @@
     "fallbackIdentifier": "Fallback-Frame-Identifier",
     "controlEnabled": "Adapter-Steuerbefehle aktivieren",
     "directWritesEnabled": "Bestätigte direkte Befehle senden (nur ein aktiver W600)",
-    "allowRawHexControl": "Raw-Hex-Control-Befehl erlauben",
+    "allowRawHexControl": "Nur Hex-Leseanfragen zulassen (CMD06/CMD07)",
     "retainRawFrames": "Rohframes und Payloads in States speichern",
     "cloudControlEnabled": "MyHeatPump-Cloud-Anbindung aktivieren",
     "cloudWritesEnabled": "Schreiben über MyHeatPump-Cloud ausdrücklich freigeben",

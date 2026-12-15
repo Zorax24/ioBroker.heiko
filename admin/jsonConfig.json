@@ -12,7 +12,7 @@
             "lg": 4,
             "xl": 4
         },
-        "listenHost": {
+        "bind": {
             "type": "text",
             "label": "listenHost",
             "newLine": true,
@@ -22,7 +22,7 @@
             "lg": 4,
             "xl": 4
         },
-        "listenPort": {
+        "port": {
             "type": "number",
             "label": "listenPort",
             "newLine": true,
