@@ -30,7 +30,7 @@ const qaDirectory = path.resolve(process.env.HEIKO_QA_DIR || path.join(os.tmpdir
 const networkGuard = path.join(__dirname, 'helpers', 'loopback-only.cjs').replace(/\\/g, '/');
 const defaultNative = {
     bridgeEnabled: true,
-    listenHost: '127.0.0.1',
+    bind: '127.0.0.1',
     upstreamEnabled: false,
     upstreamHost: '127.0.0.1',
     autoAckWithoutUpstream: false,
@@ -88,11 +88,11 @@ IntegrationTestHarness.prototype.changeAdapterConfig = async function (adapterNa
 
     const requestedNative = changes.native || {};
     const native = { ...defaultNative, ...requestedNative };
-    if (!Number.isInteger(requestedNative.listenPort)) {
-        native.listenPort = this.__heikoTestPort || (this.__heikoTestPort = await reserveLoopbackPort());
+    if (!Number.isInteger(requestedNative.port)) {
+        native.port = this.__heikoTestPort || (this.__heikoTestPort = await reserveLoopbackPort());
     }
-    if (native.listenHost !== '127.0.0.1') {
-        throw new Error(`Offline integration requires listenHost=127.0.0.1, got ${native.listenHost}`);
+    if (native.bind !== '127.0.0.1') {
+        throw new Error(`Offline integration requires bind=127.0.0.1, got ${native.bind}`);
     }
     if (native.upstreamEnabled === true && native.upstreamHost !== '127.0.0.1') {
         throw new Error(`Offline integration requires a loopback upstream, got ${native.upstreamHost}`);
@@ -314,10 +314,20 @@ function closeServer(server) {
 }
 
 async function startAdapter(harness, env = {}) {
+    const started = Date.now();
     await harness.startAdapterAndWait(false, env);
+    // Initial object creation takes longer than a telemetry round trip on a cold Windows controller.
+    await waitUntil(
+        async () => {
+            const state = await getState(harness, 'info.bridgeListening');
+            return state?.ack && state.ts >= started;
+        },
+        60_000,
+        'adapter initialization',
+    );
 }
 
-async function waitForBridgeReady(harness, timeoutMs = 5_000) {
+async function waitForBridgeReady(harness, timeoutMs = 30_000) {
     await waitForState(harness, 'info.bridgeListening', (value) => value === true, timeoutMs);
     await waitForState(harness, 'bridge.listenPort', (value) => Number.isSafeInteger(value) && value > 0, timeoutMs);
 }
@@ -334,7 +344,7 @@ function objectCommon(object) {
 tests.integration(adapterRoot, {
     controllerVersion: process.env.HEIKO_TEST_CONTROLLER_VERSION || '7.2.2',
     loglevel: 'warn',
-    waitBeforeStartupSuccess: 400,
+    waitBeforeStartupSuccess: 15_000,
     defineAdditionalTests({ suite }) {
         suite('offline startup runtime status initialization', (getHarness) => {
             let harness;
@@ -344,6 +354,8 @@ tests.integration(adapterRoot, {
                 await harness.changeAdapterConfig('heiko', {
                     native: {
                         bridgeEnabled: false,
+                        listenHost: '127.0.0.1',
+                        listenPort: 19191,
                         upstreamEnabled: false,
                     },
                 });
@@ -356,8 +368,18 @@ tests.integration(adapterRoot, {
                 }
             });
 
+            it('migrates 0.13 listener settings after a controller default merge', async () => {
+                await waitForState(harness, 'bridge.status', (value) => value === 'bridge disabled', 30_000);
+                const { native } = await harness.objects.getObjectAsync('system.adapter.heiko.0');
+                assert.equal(native.bind, '127.0.0.1');
+                assert.equal(native.port, 19191);
+                assert.equal(native.listenHost ?? null, null);
+                assert.equal(native.listenPort ?? null, null);
+                assert.equal(native.bridgeEnabled, false);
+            });
+
             it('initializes known runtime states with good quality when upstream is disabled', async () => {
-                await waitForState(harness, 'bridge.status', (value) => value === 'bridge disabled');
+                await waitForState(harness, 'bridge.status', (value) => value === 'bridge disabled', 30_000);
 
                 const expected = {
                     'info.connection': false,
@@ -436,9 +458,22 @@ tests.integration(adapterRoot, {
                 await waitForState(harness, 'realtime.Tuo', (value) => value === 23.25);
                 unit.socket.destroy();
                 await waitForState(harness, 'bridge.activeClients', (value) => value === 0);
+                await waitForState(harness, 'realtime.Tuo', (value) => value === null);
                 unit = null;
                 const instance = await harness.objects.getObjectAsync('system.adapter.heiko.0');
-                assert.equal(instance.native.listenHost, '127.0.0.1');
+                assert.equal(instance.native.bind, '127.0.0.1');
+                const objects = await harness.objects.getObjectListAsync({
+                    startkey: 'heiko.0.',
+                    endkey: 'heiko.0.\u9999',
+                });
+                const dump = Object.fromEntries(
+                    objects.rows.map(({ value }) => {
+                        const { _id, type, common, native } = value;
+                        return [_id, { _id, type, common, native }];
+                    }),
+                );
+                assert.ok(dump['heiko.0.realtime.Tuo']);
+                fs.writeFileSync(path.join(qaDirectory, 'heiko.0.json'), JSON.stringify(dump, null, 2));
                 assert.equal(instance.native.upstreamEnabled, false);
                 assert.equal(instance.native.cloudControlEnabled, false);
                 assert.equal(instance.native.retainRawFrames, false);
@@ -504,7 +539,44 @@ tests.integration(adapterRoot, {
                 const ioPackage = JSON.parse(
                     fs.readFileSync(path.join(harness.testAdapterDir, 'io-package.json'), 'utf8'),
                 );
-                assert.equal(ioPackage.native.retainRawFrames, true, 'raw frame retention remains enabled by default');
+                assert.equal(ioPackage.native.retainRawFrames, false, 'new instances do not retain raw frames');
+                assert.equal(ioPackage.native.upstreamEnabled, false);
+            });
+
+            it('isolates two installed adapter processes and their TCP telemetry', async () => {
+                const port = await reserveLoopbackPort();
+                const id = 'system.adapter.heiko.1';
+                const original = await harness.objects.getObjectAsync('system.adapter.heiko.0');
+                await harness.objects.setObjectAsync(id, {
+                    _id: id,
+                    type: 'instance',
+                    common: { ...original.common, enabled: true },
+                    native: { ...original.native, port, directWritesEnabled: false },
+                });
+                const child = spawn(process.execPath, ['build/main.js', '1', '--instance', '1', '--console'], {
+                    cwd: harness.testAdapterDir,
+                    env: { ...process.env, NODE_OPTIONS: `--require "${networkGuard}"` },
+                    windowsHide: true,
+                    stdio: 'ignore',
+                });
+                const closed = new Promise((resolve) => child.once('close', resolve));
+                let second;
+                try {
+                    const state = async (key) => (await harness.states.getStateAsync(`heiko.1.${key}`))?.val;
+                    await waitUntil(async () => (await state('bridge.listenPort')) === port, 60000, 'second listener');
+                    second = await connectLoopback(port);
+                    second.socket.write(makeRealtimeFrame({ mn: TEST_MN_B, values: { 3: 12.5 } }));
+                    await waitUntil(async () => (await state('realtime.Tuo')) === 12.5, 8000, 'second instance');
+                    assert.equal(await getValue(harness, 'bridge.activeClients'), 0);
+                    assert.notEqual(await getValue(harness, 'realtime.Tuo'), 12.5);
+                } finally {
+                    second?.socket.destroy();
+                    if (child.exitCode === null) {
+                        child.kill();
+                    }
+                    await closed;
+                    await harness.objects.delObjectAsync(id);
+                }
             });
 
             it('parses only CRC-valid CMD01/CMD02, keeps unknown prefix bytes uninterpreted, ACKs, and confirms writes only after fresh readback', async () => {
@@ -937,7 +1009,7 @@ tests.integration(adapterRoot, {
                     common: { enabled: false },
                     native: {
                         bridgeEnabled: true,
-                        listenHost: '127.0.0.1',
+                        bind: '127.0.0.1',
                         upstreamEnabled: false,
                         cloudControlEnabled: false,
                         cloudWritesEnabled: false,
@@ -1040,7 +1112,7 @@ tests.integration(adapterRoot, {
                     common: { enabled: false },
                     native: {
                         bridgeEnabled: true,
-                        listenHost: '127.0.0.1',
+                        bind: '127.0.0.1',
                         upstreamEnabled: false,
                         cloudControlEnabled: false,
                         cloudWritesEnabled: false,
@@ -1048,7 +1120,7 @@ tests.integration(adapterRoot, {
                 });
                 const instance = await harness.objects.getObjectAsync('system.adapter.heiko.0');
                 assert.equal(instance.common.enabled, false);
-                assert.equal(instance.native.listenHost, '127.0.0.1');
+                assert.equal(instance.native.bind, '127.0.0.1');
                 assert.equal(instance.native.upstreamEnabled, false);
                 assert.equal(instance.native.cloudControlEnabled, false);
 
@@ -1181,7 +1253,7 @@ tests.integration(adapterRoot, {
                 await harness.changeAdapterConfig('heiko', {
                     native: {
                         bridgeEnabled: true,
-                        listenHost: '127.0.0.1',
+                        bind: '127.0.0.1',
                         upstreamEnabled: true,
                         upstreamHost: '127.0.0.1',
                         upstreamPort: upstream.address().port,
@@ -1788,8 +1860,8 @@ tests.integration(adapterRoot, {
                     native: {
                         bridgeEnabled: true,
                         upstreamEnabled: false,
-                        listenHost: '127.0.0.1',
-                        listenPort: occupiedPort,
+                        bind: '127.0.0.1',
+                        port: occupiedPort,
                         cloudControlEnabled: false,
                     },
                 });
