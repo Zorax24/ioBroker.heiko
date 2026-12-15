@@ -61,7 +61,7 @@
         "test:ts": "mocha --config test/mocharc.custom.json src/**/*.test.ts",
         "test:package": "mocha test/package --exit",
         "test:regressions": "mocha test/regressions.test.cjs --timeout 30000",
-        "test:integration": "node scripts/run-offline-integration.cjs",
+        "test:integration": "mocha test/integration --exit --timeout 120000",
         "test": "npm run test:ts && npm run test:package",
         "check": "tsc --noEmit",
         "lint": "eslint -c eslint.config.mjs .",

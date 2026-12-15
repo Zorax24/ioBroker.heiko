@@ -53,8 +53,30 @@ const defaultNative = {
 
 fs.mkdirSync(qaDirectory, { recursive: true });
 
-const releaseTarball = process.env.HEIKO_RELEASE_TARBALL ? path.resolve(process.env.HEIKO_RELEASE_TARBALL) : '';
-if (releaseTarball && fs.existsSync(releaseTarball)) {
+// Standard ioBroker CI runs npm run test:integration after the build.
+// Test the actual package, including when a release artifact was supplied explicitly.
+function prepareArchive() {
+    if (process.env.HEIKO_RELEASE_TARBALL) {
+        return path.resolve(process.env.HEIKO_RELEASE_TARBALL);
+    }
+    const npm = process.env.npm_execpath;
+    assert.ok(npm, 'Run npm run test:integration or supply HEIKO_RELEASE_TARBALL');
+    const destination = path.join(qaDirectory, 'packages');
+    fs.mkdirSync(destination, { recursive: true });
+    execFileSync(process.execPath, [npm, 'pack', '--ignore-scripts', '--pack-destination', destination], {
+        cwd: adapterRoot,
+        stdio: 'inherit',
+    });
+    const { name, version } = require('../package.json');
+    return path.join(destination, `${name}-${version}.tgz`);
+}
+
+const releaseTarball = prepareArchive();
+execFileSync(process.execPath, [path.join(adapterRoot, 'scripts', 'verify-release-package.cjs'), releaseTarball], {
+    stdio: 'inherit',
+});
+
+function installFromArchive() {
     const originalInstall = AdapterSetup.prototype.installAdapterInTestDir;
     AdapterSetup.prototype.installAdapterInTestDir = async function () {
         const tarballName = path.basename(releaseTarball);
@@ -79,6 +101,8 @@ if (releaseTarball && fs.existsSync(releaseTarball)) {
         AdapterSetup.prototype.installAdapterInTestDir = originalInstall;
     });
 }
+
+installFromArchive();
 
 const originalChangeAdapterConfig = IntegrationTestHarness.prototype.changeAdapterConfig;
 IntegrationTestHarness.prototype.changeAdapterConfig = async function (adapterName, changes) {

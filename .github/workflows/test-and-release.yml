@@ -58,56 +58,20 @@ jobs:
       HEIKO_TEST_CONTROLLER_VERSION: ${{ matrix.controller }}
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: ioBroker/testing-action-adapter@v1
         with:
           node-version: ${{ matrix.node-version }}
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
-      - run: npm run lint
-      - run: npm run check
-      - run: npm test
-      - run: npm run test:regressions
-      - run: npm audit --omit=dev --audit-level=low
-
-      - name: Pack and verify release archive (Linux)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          set -euo pipefail
-          package_dir="$RUNNER_TEMP/heiko-offline-qa/packages"
-          mkdir -p "$package_dir"
-          npm pack --pack-destination "$package_dir"
-          archive="$(find "$package_dir" -maxdepth 1 -type f -name 'iobroker.heiko-*.tgz' -print -quit)"
-          test -n "$archive"
-          node scripts/verify-release-package.cjs "$archive"
-          printf 'HEIKO_RELEASE_TARBALL=%s\n' "$archive" >> "$GITHUB_ENV"
-
-      - name: Pack and verify release archive (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $packageDir = Join-Path $env:RUNNER_TEMP 'heiko-offline-qa\packages'
-          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
-          npm pack --pack-destination $packageDir
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $version = (node -p "require('./package.json').version").Trim()
-          $archive = Join-Path $packageDir "iobroker.heiko-$version.tgz"
-          if (-not (Test-Path -LiteralPath $archive)) { throw 'npm pack did not create the expected archive' }
-          node scripts\verify-release-package.cjs $archive
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Add-Content -Path $env:GITHUB_ENV -Value "HEIKO_RELEASE_TARBALL=$archive"
-
-      - run: npm run test:integration
+          os: ${{ matrix.os }}
+          build: true
+          unit-test-check-pattern: 'test:ts'
+          unit-test-command: npm test
+          extra-tests: npm run test:regressions
         env:
-          DEBUG: 'testing:integration:AdapterSetup,testing:integration:ControllerSetup,testing:integration:DBConnection'
           HEIKO_QA_DIR: ${{ runner.temp }}/heiko-offline-qa
+
+      - run: npm run check
+      - run: npm run lint
+      - run: npm audit --omit=dev --audit-level=low
 
       - name: Check exported object definitions against the Latest review rules
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' && matrix.controller == '8.0.0'
@@ -137,11 +101,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tested-package
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Verify approval, publish once and attach the archive
+          path: ${{ runner.temp }}/approved
+      - name: Verify the approved archive, tag and test run
+        working-directory: ${{ runner.temp }}/approved
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -167,5 +129,30 @@ jobs:
               '[.workflow_runs[] | select(.head_branch == $tag and .head_sha == $sha and .event == "push")] | max_by(.id) | .conclusion == "success"'
           gh api "$repo/releases?per_page=100" --paginate --slurp |
             jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
-          npm publish "$archive" --access public --provenance
-          gh release create "v$VERSION" "$archive" SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md
+      - uses: ioBroker/testing-action-deploy@v1
+        env:
+          NPM_CONFIG_PROVENANCE: 'true'
+        with:
+          node-version: '24.x'
+          github-token: ${{ github.token }}
+          tag: ${{ inputs.version }}
+          package-cache: 'false'
+          install-command: npm install -g npm@11 && npm ci --no-audit --no-fund --ignore-scripts
+          build: true
+          build-command: |
+            set -euo pipefail
+            npm run build
+            mkdir -p "$RUNNER_TEMP/rebuilt"
+            npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/rebuilt"
+            (cd "$RUNNER_TEMP/rebuilt" && sha256sum -c "$RUNNER_TEMP/approved/SHA256SUMS")
+            git show -s --format=%b > "$RUNNER_TEMP/commit-body"
+            test "$(cat "$RUNNER_TEMP/commit-body")" = "$(cat "$RUNNER_TEMP/approved/notes.md")"
+      - name: Attach the approved archive and checksum
+        working-directory: ${{ runner.temp }}/approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          gh release upload "v$VERSION" "iobroker.heiko-$VERSION.tgz" SHA256SUMS --repo "$GITHUB_REPOSITORY"

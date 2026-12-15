@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const adapterRoot = path.resolve(__dirname, '..');
 const mochaCli = require.resolve('mocha/bin/mocha.js', { paths: [adapterRoot] });
-const testFile = path.join(adapterRoot, 'test', 'offline.integration.cjs');
+const testFile = path.join(adapterRoot, 'test', 'integration.js');
 const timeoutMs = Number(process.env.HEIKO_INTEGRATION_HARD_TIMEOUT_MS || 20 * 60 * 1_000);
 
 if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 120_000 || timeoutMs > 60 * 60 * 1_000) {
