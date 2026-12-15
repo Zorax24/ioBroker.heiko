@@ -2,7 +2,7 @@
 
 # ioBroker.heiko
 
-**0.14.2 · 2026-12-15**
+**0.14.3 · 2026-12-15**
 
 [![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
 
@@ -65,19 +65,19 @@ Der Adapter wird an einer HEIKO THERMAL 12 dauerhaft produktiv eingesetzt, einsc
 ### Installation und Migration
 
 - **Admin** – Sobald der Adapter im gewählten Repository gelistet ist, unter Adapter nach **heiko** suchen und installieren. Die Instanz prüfen, bevor das W600 umgestellt wird. Latest und Stable sind getrennte Kanäle.
-- **npm** – Im Controller-Projektverzeichnis `npm install --omit=dev iobroker.heiko@0.14.2` ausführen. Nur bei Erstinstallation mit `iobroker add heiko --enabled false` eine Instanz anlegen. Beim Update die bestehende Instanz stoppen und weiterverwenden.
+- **npm** – Im Controller-Projektverzeichnis `npm install --omit=dev iobroker.heiko@0.14.3` ausführen. Nur bei Erstinstallation mit `iobroker add heiko --enabled false` eine Instanz anlegen. Beim Update die bestehende Instanz stoppen und weiterverwenden.
 - **Manuell** – Im Beispiel unten den Dateinamen an das heruntergeladene Paket anpassen. Bei 0.13.2 sind Weiterleitung und Rohdatenspeicherung standardmäßig eingeschaltet. Vor dem Start beides prüfen.
-- **Update** – Vor 0.14.2 mindestens Node.js 22.22.2 installieren. Der Adapter übernimmt die Listener-Einstellungen in `bind` und `port`. Nach dem Update Adresse, Port, Weiterleitung und Rohdatenspeicherung prüfen. Bei neuen Instanzen sind beide Optionen aus. Alte Konfiguration für eine Rückkehr sichern.
+- **Update** – Vor 0.14.3 mindestens Node.js 22.22.2 installieren. Der Adapter übernimmt die Listener-Einstellungen in `bind` und `port`. Nach dem Update Adresse, Port, Weiterleitung und Rohdatenspeicherung prüfen. Bei neuen Instanzen sind beide Optionen aus. Alte Konfiguration für eine Rückkehr sichern.
 - **Entfernen** – Zuerst den ursprünglichen W600-Zielserver wiederherstellen. In Admin die gewünschte Instanz stoppen und löschen. Wenn keine Instanzen mehr benötigt werden, unter Adapter deinstallieren.
 
-### Manuelles Beispiel für Version 0.14.2
+### Manuelles Beispiel für Version 0.14.3
 
-Lade `iobroker.heiko-0.14.2.tgz` und `SHA256SUMS` von der [Release-Seite `v0.14.2`](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.2) herunter. Prüfe die Prüfsumme und behalte das Paket als lokale Datei im ioBroker-Controller-Projektverzeichnis. Tokens oder Kontodaten gehören niemals in Installationsbefehle oder Diagnoseberichte.
+Lade `iobroker.heiko-0.14.3.tgz` und `SHA256SUMS` von der [Release-Seite `v0.14.3`](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.3) herunter. Prüfe die Prüfsumme und behalte das Paket als lokale Datei im ioBroker-Controller-Projektverzeichnis. Tokens oder Kontodaten gehören niemals in Installationsbefehle oder Diagnoseberichte.
 
 Der geprüfte lokale Paketweg wird aus diesem Controller-Verzeichnis ausgeführt:
 
 ```sh
-npm install --omit=dev ./iobroker.heiko-0.14.2.tgz
+npm install --omit=dev ./iobroker.heiko-0.14.3.tgz
 iobroker add heiko --enabled false
 ```
 
@@ -182,6 +182,10 @@ Neue Instanzen speichern standardmäßig keine Rohframes. `retainRawFrames=false
 - [Drittanbieterhinweise](THIRD_PARTY_NOTICES.md)
 
 ## Änderungen
+
+### 0.14.3 (2026-12-15)
+
+- Die Integrationstests protokollieren für die ioBroker-Prüfung jetzt die Einrichtung des Controllers und den Datenbankstart. Das Verhalten des Adapters bleibt unverändert.
 
 ### 0.14.2 (2026-12-15)
 

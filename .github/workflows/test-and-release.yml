@@ -106,6 +106,7 @@ jobs:
 
       - run: npm run test:integration
         env:
+          DEBUG: 'testing:integration:AdapterSetup,testing:integration:ControllerSetup,testing:integration:DBConnection'
           HEIKO_QA_DIR: ${{ runner.temp }}/heiko-offline-qa
 
       - name: Check exported object definitions against the Latest review rules

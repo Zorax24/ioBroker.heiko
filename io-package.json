@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "heiko",
-        "version": "0.14.2",
+        "version": "0.14.3",
         "news": {
+            "0.14.3": {
+                "en": "Show controller setup and database startup in the integration test logs for ioBroker review. Adapter behavior is unchanged.",
+                "de": "Die Integrationstests protokollieren für die ioBroker-Prüfung jetzt die Einrichtung des Controllers und den Datenbankstart. Das Verhalten des Adapters bleibt unverändert.",
+                "ru": "В журналах интеграционных тестов теперь видны настройка контроллера и запуск баз данных для проверки ioBroker. Работа адаптера не изменилась.",
+                "pt": "Os testes de integração registam a configuração do controlador e o arranque das bases de dados para a revisão do ioBroker. O comportamento do adaptador mantém-se.",
+                "nl": "De integratietests registreren de configuratie van de controller en de start van de databases voor de ioBroker-controle. De werking van de adapter blijft ongewijzigd.",
+                "fr": "Les tests d’intégration consignent la configuration du contrôleur et le démarrage des bases de données pour la vérification ioBroker. Le fonctionnement de l’adaptateur reste inchangé.",
+                "it": "I test di integrazione registrano la configurazione del controller e l’avvio dei database per la verifica di ioBroker. Il funzionamento dell’adattatore rimane invariato.",
+                "es": "Las pruebas de integración registran la configuración del controlador y el inicio de las bases de datos para la revisión de ioBroker. El funcionamiento del adaptador no cambia.",
+                "pl": "Testy integracyjne rejestrują konfigurację kontrolera i uruchomienie baz danych na potrzeby weryfikacji ioBroker. Działanie adaptera pozostaje bez zmian.",
+                "uk": "Для перевірки ioBroker журнали інтеграційних тестів тепер містять налаштування контролера та запуск баз даних. Робота адаптера не змінилася.",
+                "zh-cn": "集成测试日志现在会记录控制器配置和数据库启动过程，供 ioBroker 审核。适配器行为不变。"
+            },
             "0.14.2": {
                 "en": "Require a successful test run on the release tag before publishing. Adapter behavior is unchanged.",
                 "de": "Vor der Veröffentlichung muss der Testlauf für das Versions-Tag erfolgreich sein. Das Verhalten des Adapters bleibt unverändert.",

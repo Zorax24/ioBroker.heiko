@@ -2,7 +2,7 @@
 
 # ioBroker.heiko
 
-**0.14.2 · 2026-12-15**
+**0.14.3 · 2026-12-15**
 
 [![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
 
@@ -54,20 +54,20 @@ Praca na rzeczywistym sprzęcie została potwierdzona dla HEIKO THERMAL 12 z W60
 ## Instalacja i migracja
 
 - **Admin** – Gdy adapter pojawi się w wybranym repozytorium, wyszukaj **heiko** na liście adapterów. Zainstaluj go i sprawdź konfigurację przed zmianą adresu W600. Latest i Stable to osobne kanały.
-- **npm** – Wykonaj w katalogu kontrolera `npm install --omit=dev iobroker.heiko@0.14.2`. Przy pierwszej instalacji dodaj instancję poleceniem `iobroker add heiko --enabled false`. Podczas aktualizacji zatrzymaj i zachowaj dotychczasową instancję.
-- **Aktualizacja** – Wersja 0.14.2 wymaga Node.js 22.22.2 lub nowszego. Ustawienia nasłuchiwania są przenoszone do `bind` i `port`. Po aktualizacji sprawdź adres, port, przekazywanie i zapis surowych ramek. W nowych instancjach obie opcje są wyłączone. Zachowaj kopię wcześniejszych ustawień.
+- **npm** – Wykonaj w katalogu kontrolera `npm install --omit=dev iobroker.heiko@0.14.3`. Przy pierwszej instalacji dodaj instancję poleceniem `iobroker add heiko --enabled false`. Podczas aktualizacji zatrzymaj i zachowaj dotychczasową instancję.
+- **Aktualizacja** – Wersja 0.14.3 wymaga Node.js 22.22.2 lub nowszego. Ustawienia nasłuchiwania są przenoszone do `bind` i `port`. Po aktualizacji sprawdź adres, port, przekazywanie i zapis surowych ramek. W nowych instancjach obie opcje są wyłączone. Zachowaj kopię wcześniejszych ustawień.
 - **Usunięcie** – Przywróć poprzedni adres docelowy W600, zatrzymaj i usuń wybraną instancję w Admin. Jeżeli nie potrzebujesz innych instancji, odinstaluj adapter.
 
-### Przykład ręcznej instalacji 0.14.2
+### Przykład ręcznej instalacji 0.14.3
 
 Dostosuj nazwę pliku do pobranej wersji. W 0.13.2 przekazywanie danych i zapis ramek są domyślnie włączone. Sprawdź obie opcje przed uruchomieniem.
 
-1. Pobierz `iobroker.heiko-0.14.2.tgz` i `SHA256SUMS` z [wydania v0.14.2](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.2).
+1. Pobierz `iobroker.heiko-0.14.3.tgz` i `SHA256SUMS` z [wydania v0.14.3](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.3).
 2. Sprawdź sumę SHA-256 i umieść pakiet w katalogu projektu kontrolera ioBroker.
 3. Zainstaluj lokalny pakiet, a następnie dodaj instancję:
 
 ```bash
-npm install --omit=dev ./iobroker.heiko-0.14.2.tgz
+npm install --omit=dev ./iobroker.heiko-0.14.3.tgz
 iobroker upload heiko
 iobroker add heiko --enabled false
 ```
@@ -125,6 +125,10 @@ W [zgłoszeniu błędu](https://github.com/Zorax24/ioBroker.heiko/issues) podaj 
 Szczegółowe dokumenty po angielsku: [sterowanie](docs/controls.md), [eksploatacja](docs/operations.md), [mapowanie](MAPPING.md), [walidacja](docs/validation.md), [historia zmian](README.md#changelog).
 
 ## Zmiany
+
+### 0.14.3 (2026-12-15)
+
+- Testy integracyjne rejestrują konfigurację kontrolera i uruchomienie baz danych na potrzeby weryfikacji ioBroker. Działanie adaptera pozostaje bez zmian.
 
 ### 0.14.2 (2026-12-15)
 
