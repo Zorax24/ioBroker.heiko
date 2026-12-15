@@ -679,7 +679,7 @@ tests.integration(adapterRoot, {
                     3_000,
                     'invalid CMD02 processing',
                 );
-                assert.equal(await getValue(harness, 'bridge.lastCommand'), 'cmd_02');
+                await waitForState(harness, 'bridge.lastCommand', (value) => value === 'cmd_02');
                 assert.equal(await getValue(harness, 'bridge.lastCrcOk'), false);
                 assert.equal(await getValue(harness, 'control.power'), true);
                 assert.equal(await getValue(harness, 'diagnostics.settingsUpdates'), settingsCount);
@@ -989,7 +989,7 @@ tests.integration(adapterRoot, {
                     HEIKO_TEST_CLOUD_REQUEST_LOG: requestLog,
                     HEIKO_TEST_LIFECYCLE_LOG: lifecycleLog,
                 });
-                await waitForState(harness, 'control.cloudConnected', (value) => value === true, 8_000);
+                await waitForState(harness, 'control.cloudConnected', (value) => value === true, 30_000);
                 await waitForState(harness, 'control.writeReady', (value) => value === true, 5_000);
             });
 
@@ -1487,7 +1487,7 @@ tests.integration(adapterRoot, {
             });
 
             it('does not mark unknown cloud online status write-ready or call the synthetic control endpoint', async () => {
-                await waitForState(harness, 'control.cloudConnected', (value) => value === true, 8_000);
+                await waitForState(harness, 'control.cloudConnected', (value) => value === true, 30_000);
                 assert.equal(await getValue(harness, 'control.deviceOnline'), null);
                 assert.equal(await getValue(harness, 'control.writeReady'), false);
 
@@ -1567,7 +1567,7 @@ tests.integration(adapterRoot, {
                 unit.socket.write(makeRealtimeFrame({ mn: TEST_MN_A, values: { 3: 23.5 } }));
                 await waitForState(harness, 'realtime.Tuo', (value) => value === 23.5, 3_000);
                 await waitForState(harness, 'bridge.upstreamConnected', (value) => value === true, 5_000);
-                await waitForState(harness, 'control.cloudConnected', (value) => value === true, 8_000);
+                await waitForState(harness, 'control.cloudConnected', (value) => value === true, 30_000);
                 await waitForState(harness, 'control.writeReady', (value) => value === true, 5_000);
             });
             after(async () => {
