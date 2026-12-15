@@ -1887,10 +1887,14 @@ tests.integration(adapterRoot, {
             after(() => closeServer(occupiedServer));
 
             it('reports EADDRINUSE without leaving the adapter process or occupying the other listener', async () => {
-                await waitForState(harness, 'info.bridgeListening', (value) => value === false);
-                await waitForState(harness, 'info.lastError', (value) =>
-                    /EADDRINUSE|address already in use/i.test(value),
+                // The initial false state can precede the bind attempt. Allow the same startup window as waitForBridgeReady.
+                await waitForState(
+                    harness,
+                    'info.lastError',
+                    (value, state) => state.ack && /EADDRINUSE|address already in use/i.test(value),
+                    30_000,
                 );
+                assert.equal(await getValue(harness, 'info.bridgeListening'), false);
                 assert.equal(harness.isAdapterRunning(), true);
                 assert.equal(occupiedServer.listening, true);
                 await harness.stopAdapter();
