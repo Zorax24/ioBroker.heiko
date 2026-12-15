@@ -1,0 +1,154 @@
+name: Test and Release
+
+on:
+  push:
+    branches: [main, 'release/**']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish an approved release via npm OIDC'
+        required: true
+        type: boolean
+        default: false
+      version:
+        description: 'Approved version without v'
+        type: string
+      sha256:
+        description: 'Approved archive SHA-256 (lowercase)'
+        type: string
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ioBroker/testing-action-check@v2
+        with:
+          node-version: 24
+          type-checking: true
+          lint: true
+
+  adapter-tests:
+    needs: check-and-lint
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node-version: [22.x, 24.x, 26.x]
+        controller: ['8.0.0']
+        include:
+          - os: ubuntu-latest
+            node-version: 22.x
+            controller: 6.0.11
+          - os: ubuntu-latest
+            node-version: 24.x
+            controller: 7.2.2
+    name: ${{ matrix.os }} / Node ${{ matrix.node-version }} / controller ${{ matrix.controller }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      HEIKO_TEST_CONTROLLER_VERSION: ${{ matrix.controller }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:regressions
+      - run: npm audit --omit=dev --audit-level=low
+
+      - name: Pack and verify release archive (Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_dir="$RUNNER_TEMP/heiko-offline-qa/packages"
+          mkdir -p "$package_dir"
+          npm pack --pack-destination "$package_dir"
+          archive="$(find "$package_dir" -maxdepth 1 -type f -name 'iobroker.heiko-*.tgz' -print -quit)"
+          test -n "$archive"
+          node scripts/verify-release-package.cjs "$archive"
+          printf 'HEIKO_RELEASE_TARBALL=%s\n' "$archive" >> "$GITHUB_ENV"
+
+      - name: Pack and verify release archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $packageDir = Join-Path $env:RUNNER_TEMP 'heiko-offline-qa\packages'
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          npm pack --pack-destination $packageDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (node -p "require('./package.json').version").Trim()
+          $archive = Join-Path $packageDir "iobroker.heiko-$version.tgz"
+          if (-not (Test-Path -LiteralPath $archive)) { throw 'npm pack did not create the expected archive' }
+          node scripts\verify-release-package.cjs $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_ENV -Value "HEIKO_RELEASE_TARBALL=$archive"
+
+      - run: npm run test:integration
+        env:
+          HEIKO_QA_DIR: ${{ runner.temp }}/heiko-offline-qa
+
+      - name: Save tested release archive
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' && matrix.controller == '8.0.0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tested-package
+          path: ${{ runner.temp }}/heiko-offline-qa/packages/iobroker.heiko-*.tgz
+          if-no-files-found: error
+
+  deploy:
+    needs: [check-and-lint, adapter-tests]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'Zorax24/ioBroker.heiko'
+    runs-on: ubuntu-latest
+    environment: npm-production
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tested-package
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify approval, publish once and attach the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$SHA256" =~ ^[a-f0-9]{64}$ ]]
+          archive="iobroker.heiko-$VERSION.tgz"
+          echo "$SHA256  $archive" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          tar -xOzf "$archive" package/package.json | jq -e --arg v "$VERSION" '.name=="iobroker.heiko" and .version==$v'
+          tar -xOzf "$archive" package/CHANGELOG.md > changes.md
+          awk '/^## /{if (found) exit; found=($2==ENVIRON["VERSION"])} found' changes.md > notes.md
+          test -s notes.md
+          ! grep -qi unreleased notes.md
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" | jq -e --arg t "refs/tags/v$VERSION" 'all(.[]; .ref != $t)'
+          npm publish "$archive" --access public --provenance
+          gh release create "v$VERSION" "$archive" SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes-file notes.md
