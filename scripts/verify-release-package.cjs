@@ -11,10 +11,14 @@ if (!process.argv[2] || !fs.existsSync(archive)) {
 }
 
 function tar(args) {
-    return execFileSync(process.platform === 'win32' ? 'tar.exe' : 'tar', args, {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    return execFileSync(
+        process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar',
+        args,
+        {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+        },
+    );
 }
 
 const entries = tar(['-tzf', archive])

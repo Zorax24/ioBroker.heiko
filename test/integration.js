@@ -1129,11 +1129,10 @@ tests.integration(adapterRoot, {
                 const installedPackage = JSON.parse(fs.readFileSync(installedPath, 'utf8'));
                 assert.equal(installedPackage.version, sourcePackage.version);
                 const installedMain = fs.readFileSync(path.join(harness.testAdapterDir, 'build', 'main.js'));
-                const packedMain = execFileSync(process.platform === 'win32' ? 'tar.exe' : 'tar', [
-                    '-xOzf',
-                    releaseTarball,
-                    'package/build/main.js',
-                ]);
+                const packedMain = execFileSync(
+                    process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar',
+                    ['-xOzf', releaseTarball, 'package/build/main.js'],
+                );
                 assert.equal(
                     crypto.createHash('sha256').update(installedMain).digest('hex'),
                     crypto.createHash('sha256').update(packedMain).digest('hex'),
@@ -1878,9 +1877,11 @@ tests.integration(adapterRoot, {
 
                 await writeState(harness, 'control.power', true);
                 await waitForState(harness, 'control.lastResult', (value) => value === 'rejected');
-                assert.match(
-                    `${await getValue(harness, 'control.lastError')}`,
-                    /exactly one active|multiple|ambiguous/i,
+                // The adapter acknowledges the result and the error in separate state writes.
+                await waitForState(
+                    harness,
+                    'control.lastError',
+                    (value, state) => state.ack && /exactly one active|multiple|ambiguous/i.test(value),
                 );
                 await delay(200);
                 assert.equal(unitA.reader.hasFrame(frameIs(0x05)), false);
