@@ -151,7 +151,7 @@ Nutze in Skripten und Visualisierungen State-IDs statt Anzeigebezeichnungen. Die
 
 Namen, Beschreibungen und Parametergruppen sind auf Deutsch, Englisch und Polnisch hinterlegt. Die ioBroker-Admin-Sprache bestimmt die Anzeigenamen. Auf Polnisch erscheinen beispielsweise **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** und **Zadana temperatura zasilania bez krzywej grzewczej**. Auswahltexte enthalten, wo zutreffend, alle drei Sprachen. Diagnosemeldungen bleiben in ihrer bisherigen deutschen/englischen beziehungsweise Hersteller-/Betriebssystemsprache.
 
-Bestehende Instanzen mit dem bisherigen Parameterkatalog behalten ihre IDs. Neue Instanzen verwenden ASCII-Schreibweisen wie `Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur`. Prüfe beim Übertragen von Skripten die ID im Admin.
+Bestehende Instanzen mit dem bisherigen Parameterkatalog behalten ihre IDs. Für beide lokalen Schreibwege des Kühl-Sollwerts gelten 16–24 °C in ganzen Grad. Neue Instanzen verwenden ASCII-Schreibweisen wie `Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur`. Prüfe beim Übertragen von Skripten die ID im Admin.
 
 Bestehende technische Objekt-IDs werden nicht übersetzt. Beispielsweise erscheint `Einstellungen.HeizKühlkreis1.KühlSolltemperatur` auf Englisch als **Cooling setpoint**, behält aber seine ID, damit Skripte, Aliase, Historien und Dashboards weiter funktionieren. Nutze beim Durchsehen der Objekte die Anzeigenamen-Spalte im Admin.
 

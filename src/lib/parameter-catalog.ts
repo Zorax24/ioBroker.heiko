@@ -1,3 +1,4 @@
+import { DIRECT_COOLING_TARGET_MIN_C, DIRECT_COOLING_TARGET_MAX_C } from './control';
 import { PARAMETER_CATALOG_DATA } from './parameter-catalog-data';
 
 export interface ConfirmedParameterSection {
@@ -36,7 +37,12 @@ const typedCatalog = PARAMETER_CATALOG_DATA as unknown as {
 };
 
 export const PARAMETER_SECTIONS: readonly ConfirmedParameterSection[] = typedCatalog.sections;
-export const PARAMETER_DEFINITIONS: readonly ConfirmedParameterDefinition[] = typedCatalog.definitions;
+export const PARAMETER_DEFINITIONS: readonly ConfirmedParameterDefinition[] = typedCatalog.definitions.map((field) =>
+    // The form advertises 0..100. Enforce the verified adapter range on both routes to CMD05 index 22.
+    field.settingIndex === 22
+        ? { ...field, min: DIRECT_COOLING_TARGET_MIN_C, max: DIRECT_COOLING_TARGET_MAX_C, integer: true }
+        : field,
+);
 
 export const PARAMETER_BY_STATE_ID = new Map(
     PARAMETER_DEFINITIONS.map((definition) => [definition.stateId, definition]),

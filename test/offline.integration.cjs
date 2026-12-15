@@ -510,6 +510,8 @@ tests.integration(adapterRoot, {
                 assert.equal(tuo.native.floatIndex, 3);
                 assert.equal(objectCommon(directCatalogBoolean).type, 'boolean');
                 assert.equal(objectCommon(catalogNumber).type, 'number');
+                assert.equal(objectCommon(catalogNumber).min, 16);
+                assert.equal(objectCommon(catalogNumber).max, 24);
 
                 for (const definition of PARAMETER_DEFINITIONS) {
                     const object = await harness.objects.getObjectAsync(fullId(portableId(definition.stateId)));

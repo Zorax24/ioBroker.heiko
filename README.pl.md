@@ -84,7 +84,7 @@ W600 działa jako klient TCP i łączy się z adapterem. Adapter nasłuchuje na 
 
 Każda instancja musi używać wolnego portu. Bezpośrednie sterowanie wymaga dokładnie jednego aktywnego połączenia W600, potwierdzonego kontekstu ramki i jawnego włączenia opcji zapisu bezpośredniego. Włączenie zapisu przez chmurę jest osobną opcją.
 
-Istniejące instancje z dotychczasowym katalogiem zachowują identyfikatory. Nowe stosują zapis ASCII, np. `Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur`. Przy przenoszeniu skryptów sprawdź identyfikator w panelu Admin.
+Istniejące instancje z dotychczasowym katalogiem zachowują identyfikatory. Obie lokalne ścieżki zapisu temperatury chłodzenia dopuszczają pełne stopnie od 16 do 24 °C. Nowe stosują zapis ASCII, np. `Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur`. Przy przenoszeniu skryptów sprawdź identyfikator w panelu Admin.
 
 Wybierz język polski w ioBroker Admin. Nazwy, opisy, grupy parametrów i konfiguracja będą po polsku. Techniczne identyfikatory pozostają niezmienione: `Einstellungen.HeizKühlkreis1.KühlSolltemperatur` wyświetla się jako **Zadana temperatura chłodzenia**. Etykiety wyboru zawierają niemiecki, angielski i polski. Komunikaty diagnostyczne pozostają w dotychczasowym języku; tekst błędów chmury i systemu nie jest tłumaczony.
 

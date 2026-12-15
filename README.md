@@ -188,6 +188,7 @@ New instances discard raw frames by default. `retainRawFrames=false` suppresses 
 - Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
 - Disable upstream forwarding and raw-frame retention by default on new instances.
 - Use portable IDs on new instances and preserve existing parameter IDs. Translate object names and descriptions and align state roles with ioBroker.
+- Apply the same 16–24 °C whole-degree cooling limits to both local write paths.
 - Limit raw requests to reads and check frame shape and telemetry freshness.
 
 ### 0.13.2

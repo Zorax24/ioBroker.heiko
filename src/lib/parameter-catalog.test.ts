@@ -48,6 +48,17 @@ describe('confirmed MyHeatPump parameter catalog', () => {
         );
     });
 
+    it('applies the same cooling limits to the catalog and the direct control state', () => {
+        const cooling = PARAMETER_DEFINITIONS.find((field) => field.settingIndex === 22);
+        assert.ok(cooling);
+        for (const value of [0, 15, 16.5, 25, 100]) {
+            assert.throws(() => normalizeConfirmedParameterValue(cooling, value));
+        }
+        for (let value = 16; value <= 24; value++) {
+            assert.equal(normalizeConfirmedParameterValue(cooling, value), value);
+        }
+    });
+
     it('keeps software and firmware versions read-only', () => {
         for (const parameterNumber of [2, 3, 138]) {
             assert.equal(
