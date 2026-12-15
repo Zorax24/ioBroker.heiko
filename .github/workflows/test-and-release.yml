@@ -51,7 +51,7 @@ jobs:
           - os: ubuntu-latest
             node-version: 24.x
             controller: 7.2.2
-    name: ${{ matrix.os }} / Node ${{ matrix.node-version }} / controller ${{ matrix.controller }}
+    name: adapter-tests (${{ matrix.os }} / Node ${{ matrix.node-version }} / controller ${{ matrix.controller }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -129,6 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm-production
     permissions:
+      actions: read
       contents: write
       id-token: write
     steps:
@@ -155,7 +156,15 @@ jobs:
           tar -xOzf "$archive" package/README.md > changes.md
           awk '/^## / || /^### /{if (found) exit; found=($1=="###" && $2==ENVIRON["VERSION"])} found' changes.md > notes.md
           test -s notes.md
-          ! grep -qi unreleased notes.md
-          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" | jq -e --arg t "refs/tags/v$VERSION" 'all(.[]; .ref != $t)'
+          if grep -qi unreleased notes.md; then exit 1; fi
+          repo="repos/$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          gh api "$repo/git/ref/tags/$tag" | jq -e --arg sha "$GITHUB_SHA" --arg ref "refs/tags/$tag" \
+            '.ref == $ref and .object.type == "commit" and .object.sha == $sha'
+          gh api "$repo/actions/workflows/test-and-release.yml/runs?event=push&head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" \
+              '[.workflow_runs[] | select(.head_branch == $tag and .head_sha == $sha and .event == "push")] | max_by(.id) | .conclusion == "success"'
+          gh api "$repo/releases?per_page=100" --paginate --slurp |
+            jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
           npm publish "$archive" --access public --provenance
-          gh release create "v$VERSION" "$archive" SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes-file notes.md
+          gh release create "v$VERSION" "$archive" SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md

@@ -9,10 +9,10 @@ git fetch origin --tags
 git status --short
 git tag --list
 npm view iobroker.heiko versions --json
-npm version 0.14.1 --no-git-tag-version
+npm version 0.14.2 --no-git-tag-version
 ```
 
-The version command is an example for a checkout still on 0.14.0. Change common.version and add translated common.news in io-package.json. Keep at most seven entries. Update the changelog in README.md, and the localized guides. Keep older entries in CHANGELOG_OLD.md. The workflow extracts the matching level-three version heading and release notes from the packaged README.md. Replace the unreleased marker with the actual release date only after approval and repeat all checks on that exact commit. Do not promise hardware compatibility without evidence. Check updated mappings against the verified catalog. Review the npm dependency diff. Release-script is optional. Its tag and push steps are intentionally outside local preparation.
+The version command is an example for a checkout still on 0.14.1. Change common.version and add translated common.news in io-package.json. Keep at most seven entries. Update the changelog in README.md, and the localized guides. Keep older entries in CHANGELOG_OLD.md. The workflow extracts the matching level-three version heading and release notes from the packaged README.md. Replace the unreleased marker with the actual release date only after approval and repeat all checks on that exact commit. Do not promise hardware compatibility without evidence. Check updated mappings against the verified catalog. Review the npm dependency diff. Release-script is optional. Its tag and push steps are intentionally outside local preparation.
 
 ## Verify the exact archive
 
@@ -45,7 +45,7 @@ Review all findings, including development dependencies. A missing npm package c
 
 ## Approval and first publication
 
-Require explicit approval for GitHub push, release and npm. Push the reviewed branch only, review the matrix results in Test and Release and merge the reviewed commit through the repository policy. Verify that main matches the reviewed tree. Use the tested Linux Node 24 artifact, verify its digest independently and retain the exact bytes. Stop if the tarball differs. Coordinate a release window without concurrent pushes. Check GitHub and npm for existing tags and versions again.
+Require explicit approval for GitHub push, release and npm. Push the reviewed release branch first and review the matrix results in Test and Release. Use the tested Linux Node 24 artifact, verify its digest independently and retain the exact bytes. Stop if the tarball differs. Coordinate a release window without concurrent pushes. Check GitHub and npm for existing tags and versions again.
 
 For a new package use the maintainer's interactive npm login and 2FA in a trusted terminal. A 404 is no reservation. Check npm account settings in the browser. The following commands are **publication actions**, never part of a dry run.
 
@@ -64,7 +64,11 @@ Compare registry integrity with the pack JSON. Test installation from the regist
 
 After separate permissions approval, configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) for Zorax24/ioBroker.heiko, test-and-release.yml and npm-production. Require a protected main branch, GitHub-hosted runner, environment reviewer and explicit direct publishing permission. Verify current npm requirements and complete the first trusted run within the activation period. Do not store an npm token.
 
-Run the workflow manually with publish disabled. Download the tested-package artifact, calculate its lowercase SHA-256 and obtain approval for the digest, commit and version. On the same main commit dispatch again with publish enabled and those exact inputs. The job rejects digest or version drift and existing tags. Never bypass these checks. If npm succeeds but GitHub creation fails, verify the registry and complete only the missing GitHub release manually. A tag push runs QA only.
+1. Verify the approved commit and SHA-256 against the tested-package artifact from the release branch. Confirm the version is unused on GitHub and npm. With approval, fast-forward main to that exact commit under the repository policy. Wait for the main checks to pass.
+2. Push a new lightweight tag from the authenticated maintainer checkout with `git push origin "$approved_commit:refs/tags/v$version"`. Never force a push. The tag must point directly to the approved commit. Creating it inside the release workflow with GITHUB_TOKEN would suppress the tag push tests required by ioBroker.
+3. Wait for Test and Release to succeed on the tag with event push. Compare the tag artifact to the approved archive. A manual run on the tag cannot replace this check. If infrastructure fails, rerun the failed jobs on the original push. Never move or delete the tag.
+4. Dispatch Test and Release on the same main commit with publish enabled, the approved version and its lowercase SHA-256. Verify the commit and artifact again before approving npm-production. The job checks the archive, tag, successful tag push and absence of an existing release. Tag pushes alone run QA only.
+5. Verify the published provenance, downloads and installation. If npm succeeds but GitHub creation fails, verify the registry and complete only the missing GitHub release manually with the existing tag.
 
 ## ioBroker and rollback
 

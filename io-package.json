@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "heiko",
-        "version": "0.14.1",
+        "version": "0.14.2",
         "news": {
+            "0.14.2": {
+                "en": "Require a successful test run on the release tag before publishing. Adapter behavior is unchanged.",
+                "de": "Vor der Veröffentlichung muss der Testlauf für das Versions-Tag erfolgreich sein. Das Verhalten des Adapters bleibt unverändert.",
+                "ru": "Перед публикацией требуется успешное тестирование тега версии. Работа адаптера не изменилась.",
+                "pt": "A publicação exige testes bem-sucedidos na tag da versão. O comportamento do adaptador mantém-se.",
+                "nl": "Publicatie vereist geslaagde tests voor de versietag. De werking van de adapter blijft ongewijzigd.",
+                "fr": "Les tests sur le tag de version doivent réussir avant la publication. Le fonctionnement de l’adaptateur reste inchangé.",
+                "it": "La pubblicazione richiede il superamento dei test sul tag della versione. Il funzionamento dell’adattatore rimane invariato.",
+                "es": "La publicación requiere que las pruebas de la etiqueta de versión se completen con éxito. El funcionamiento del adaptador no cambia.",
+                "pl": "Publikacja wymaga pomyślnego zakończenia testów dla znacznika wersji. Działanie adaptera pozostaje bez zmian.",
+                "uk": "Перед публікацією потрібно успішно протестувати тег версії. Робота адаптера не змінилася.",
+                "zh-cn": "发布前必须通过版本标签的测试。适配器的行为保持不变。"
+            },
             "0.14.1": {
                 "en": "Update the installation guide and consolidate the release notes in the README. No changes to heat pump controls.",
                 "de": "Installationsanleitung aktualisiert und Versionshinweise in der README zusammengeführt. Die Wärmepumpensteuerung bleibt unverändert.",
