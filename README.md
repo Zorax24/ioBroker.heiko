@@ -2,9 +2,11 @@
 
 # ioBroker.heiko
 
-**Version: `0.13.2`**
+**0.14.0 · unreleased**
 
-ioBroker adapter for HEIKO heat pumps connected through a W600 TCP interface. This repository contains an ioBroker adapter only; it does not provide a Home Assistant integration.
+[![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
+
+Independent community project for [HEIKO](https://heiko.pl/) heat pumps equipped with a USR-W600. HEIKO does not sponsor or maintain this adapter. See also the separate [Home Assistant integration](https://github.com/Zorax24/home-assistant-heiko).
 
 This project was developed with AI assistance using a vibe-coding approach. See this documentation for completed tests, supported hardware, and known limitations.
 
@@ -55,12 +57,20 @@ The adapter is in ongoing productive use on a HEIKO THERMAL 12 installation, inc
 
 ### Requirements
 
-- Declared package floor: Node.js `>=20`; ioBroker metadata requires js-controller `>=6.0.11` and Admin `>=7.6.20`.
+- Declared package floor: Node.js `>=22.22.2`; ioBroker metadata requires js-controller `>=6.0.11` and Admin `>=7.6.20`.
 - ioBroker currently recommends Node.js 24 and npm 11; see [validation](docs/validation.md) for this release's test scope and limits.
 - A controller/W600 that uses the documented frame format and a network path from the W600 to the ioBroker host. Sensor names identify protocol fields; they do not guarantee that every sensor is fitted or reported.
 - If transparent forwarding is enabled, outbound TCP access from the ioBroker host to `www.myheatpump.com:18899`.
 
-### Release Installation
+### Installation and migration
+
+- **Admin**, once listed in your selected repository, search for **heiko** under Adapters, install it and review the instance before pointing the W600 at it. Latest and Stable are separate channels.
+- **npm**, only after the version is published, run `npm install --omit=dev iobroker.heiko@0.14.0` in the controller project directory. For a first installation run `iobroker add heiko --enabled false`. When updating, stop the existing instance and keep it instead of creating another one.
+- **Manual installation** uses the release archive as shown below. Substitute the version you downloaded in the command. Version 0.13.2 enables forwarding and frame retention by default. Review both before starting.
+- **Upgrade** to Node.js 22.22.2 or later before installing 0.14.0. Listener settings migrate to `bind` and `port`. Check the address, port, forwarding and retention after updating. Both forwarding and raw-frame retention default to off for new instances. Keep a backup of the old configuration for rollback.
+- **Removal** requires restoring the original W600 route first. Stop and delete only the intended instance in Admin. Uninstall the adapter under Adapters when no instances are needed.
+
+### Manual example from release 0.13.2
 
 Download `iobroker.heiko-0.13.2.tgz` and `SHA256SUMS` from the [`v0.13.2` release page](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.2). Verify the checksum and keep the package as a local file in the ioBroker controller project directory. Never put tokens or account credentials in installation commands or diagnostics.
 
@@ -87,9 +97,9 @@ Packaged defaults:
 | --- | --- | --- |
 | W600 bridge | Enabled | Accepts the W600's inbound TCP client connection |
 | Listen address / port | `0.0.0.0:8899` | Adapter listener on the ioBroker host |
-| Upstream forwarding | Enabled | Forwards to `www.myheatpump.com:18899` |
+| Upstream forwarding | Disabled | Forwards to `www.myheatpump.com:18899` |
 | `autoAckWithoutUpstream` | `false` | No local ACK unless explicitly opted in |
-| `retainRawFrames` | `true` | Retains frame payloads in states and diagnostics |
+| `retainRawFrames` | `false` | Retains frame payloads in states and diagnostics |
 | Direct W600 writes | Disabled | No adapter-originated W600 controls by default |
 | MyHeatPump cloud API / cloud writes | Disabled / disabled | Separate API client and write permission are opt-in |
 
@@ -112,9 +122,11 @@ Configure forwarding in the instance settings:
 
 The adapter forwards bytes unchanged while decoding a passive copy. `directWritesEnabled` and `cloudWritesEnabled` govern adapter-originated writes only; they do not filter forwarded manufacturer commands and are not firewall rules. The separate cloud API client is optional and is not required for the TCP relay or local W600 controls.
 
-Use one adapter bridge instance per heat pump. Each bridge instance needs a unique listen port. Telemetry from multiple W600 clients shares the instance's ioBroker object namespace; direct writes require exactly one active W600 session and are rejected when the session is ambiguous. After reconnect, the first valid unit frame refreshes direct-write readiness for the new session.
+Use one adapter bridge instance per heat pump. Each bridge instance needs a unique listen port. Telemetry from multiple W600 clients shares the instance's ioBroker object namespace; direct writes require exactly one active W600 session and are rejected when the session is ambiguous. After reconnect, the first recognized CMD01 or CMD02 frame refreshes direct-write readiness for the new session.
 
 ## Daily Use And States
+
+After a disconnect, treat measurements as unavailable. CMD01 readings expire after five minutes and CMD02 settings after one hour. Check quality as well as timestamps in automations. Direct control requires a recognized CMD01 or CMD02 payload (182 or 554 bytes respectively) in the current session. Even with raw control enabled, `command.rawHex` accepts only a single CRC-valid CMD06 or CMD07 read request.
 
 Everyday controls are `control.power`, `control.mode`, `control.heatingSetpoint`, `control.coolingSetpoint` and `control.hotWaterSetpoint`. Enable direct W600 writes deliberately in the instance settings and check `control.directWriteReady` before using them. Writes are serialized and reported successful only after fresh matching settings readback; inspect the current value after a timeout before retrying.
 
@@ -157,7 +169,7 @@ More checks and recovery steps: [operations](docs/operations.md). Report reprodu
 
 ## Privacy And Diagnostics
 
-Raw frames are retained by default. `retainRawFrames=false` suppresses raw frame/diagnostic payloads and write-log raw fields and clears retained frame/CMD05 history. It does not erase structured telemetry or operator-supplied `command.rawHex` and its result. Treat states and logs as sensitive; sanitize device identifiers, host details, raw data, and household telemetry before sharing.
+New instances discard raw frames by default. `retainRawFrames=false` suppresses raw frame/diagnostic payloads and write-log raw fields and clears retained frame/CMD05 history. It does not erase structured telemetry or operator-supplied `command.rawHex` and its result. Treat states and logs as sensitive; sanitize device identifiers, host details, raw data, and household telemetry before sharing.
 
 ## Documentation
 
@@ -167,6 +179,42 @@ Raw frames are retained by default. `retainRawFrames=false` suppresses raw frame
 - [Validation scope and evidence](docs/validation.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
+## Changelog
+
+### 0.14.0 (unreleased)
+
+- Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
+- Disable upstream forwarding and raw-frame retention by default on new instances.
+- Limit raw requests to reads and check frame shape and telemetry freshness.
+
+### 0.13.2
+
+- Add Polish configuration and state labels, descriptions and documentation.
+
+[Full changelog](CHANGELOG.md)
+
 ## License
 
-The adapter source retains its existing MIT license and required copyright notice; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The project-owner-supplied AI-generated icon and short manufacturer option labels are included for this adapter, but their provenance and rights have not been independently cleared. Manufacturer names and protocol constants identify interoperability targets and do not imply endorsement. The adapter's MIT license does not grant unrestricted reuse rights to third-party artwork, names, or marks.
+MIT License
+
+Copyright (c) 2026 Zorax <zorax245@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+See [third-party notices](THIRD_PARTY_NOTICES.md) for interoperability labels, trademarks and artwork.

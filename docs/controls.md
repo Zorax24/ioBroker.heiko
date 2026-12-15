@@ -6,7 +6,7 @@ This page describes the adapter's ioBroker controls. Writes can change real heat
 
 ## Readiness And Status
 
-- `control.directWriteReady`: direct writing is enabled, exactly one W600 session is active, and a valid frame context is available. After reconnect, the first valid unit frame refreshes readiness for the new session.
+- `control.directWriteReady`: direct writing is enabled, exactly one W600 session is active, and a valid frame context is available. After reconnect, the first recognized CMD01 or CMD02 frame refreshes readiness for the new session.
 - `control.writeReady`: at least one configured write path is ready; inspect the path-specific state before writing.
 - `control.cloudConnected`: cloud authentication/synchronization completed.
 - `control.deviceOnline`: online status reported by the cloud. Cloud writes require this value to be explicitly true.
@@ -73,8 +73,8 @@ The default refresh interval is 60 seconds and is clamped to 15-3600 seconds. Ne
 
 `command.republishCachedData` reads retained `frames.cmd_01` and `frames.cmd_02`; it requires `retainRawFrames=true`, complete CRC-valid cached frames, exactly one active W600 session, an active upstream, and a matching current module context. The frames may be old and do not represent a fresh sample. The command cannot work while raw-frame retention is disabled.
 
-`allowRawHexControl` defaults to false. Do not enable or send raw frames without independently confirmed protocol evidence. Operator-supplied `command.rawHex` and its result are separate from passive frame retention and remain sensitive even when `retainRawFrames=false`.
+`allowRawHexControl` defaults to false. After a disconnect, treat measurements as unavailable. CMD01 readings expire after five minutes and CMD02 settings after one hour. Check quality as well as timestamps in automations. Direct control requires a recognized CMD01 or CMD02 payload (182 or 554 bytes respectively) in the current session. Even with raw control enabled, `command.rawHex` accepts only a single CRC-valid CMD06 or CMD07 read request. Operator-supplied `command.rawHex` and its result are separate from passive frame retention and remain sensitive even when `retainRawFrames=false`.
 
-`upstreamEnabled` defaults to true and `autoAckWithoutUpstream` to false. With auto-ACK explicitly enabled, valid CMD01/CMD02 frames are acknowledged locally when the upstream is unavailable, including deliberate disablement and outage. The local tests also cover bridge stream pause/resume and recovery. These ACKs do not provide MyHeatPump cloud/app control.
+`upstreamEnabled` defaults to false and `autoAckWithoutUpstream` to false. With auto-ACK explicitly enabled, valid CMD01/CMD02 frames are acknowledged locally when the upstream is unavailable, including deliberate disablement and outage. The local tests also cover bridge stream pause/resume and recovery. These ACKs do not provide MyHeatPump cloud/app control.
 
 Adapter-generated validation messages are bilingual. Operating-system and vendor/cloud error details are preserved verbatim and may remain in their original language.

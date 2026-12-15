@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 (unreleased)
+
+- Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
+- Disable upstream forwarding and raw-frame retention by default on new instances.
+- Limit raw requests to reads and check frame shape and telemetry freshness.
+
 ## 0.13.2
 
 - Add Polish configuration labels, display names and descriptions for all 128 parameters, telemetry and operating/control states.

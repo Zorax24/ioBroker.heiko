@@ -2,9 +2,11 @@
 
 # ioBroker.heiko
 
-**Wersja: `0.13.2`**
+**0.14.0 · wersja nieopublikowana**
 
-Adapter ioBroker do pomp ciepła HEIKO z modułem TCP W600. To osobny projekt ioBroker, nie integracja Home Assistant.
+[![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
+
+Niezależny projekt społeczności dla pomp ciepła [HEIKO](https://heiko.pl/) z modułem USR-W600. Projekt nie jest powiązany z producentem. Dostępna jest też [oddzielna integracja z Home Assistant](https://github.com/Zorax24/home-assistant-heiko).
 
 Projekt powstał z pomocą AI w podejściu vibe-coding. Informacje o wykonanych testach, sprzęcie i ograniczeniach znajdują się w dokumentacji.
 
@@ -45,11 +47,20 @@ To pomysł na własną wizualizację, **nie gotowy ani importowalny dashboard VI
 
 ## Wymagania i zgodność
 
-Node.js 20 lub nowszy, js-controller co najmniej 6.0.11 i Admin co najmniej 7.6.20. Szczegółowe wersje faktycznie przetestowane opisano w [raporcie walidacji](docs/validation.md).
+Node.js 22.22.2 lub nowszy, js-controller co najmniej 6.0.11 i Admin co najmniej 7.6.20. Szczegółowe wersje faktycznie przetestowane opisano w [raporcie walidacji](docs/validation.md).
 
 Praca na rzeczywistym sprzęcie została potwierdzona dla HEIKO THERMAL 12 z W600. Nie gwarantuje to zgodności każdego modelu ani firmware. Testy symulowane nie zastępują testów fizycznego urządzenia. Znaczenie niepotwierdzonych danych nie jest zgadywane.
 
-## Instalacja
+## Instalacja i migracja
+
+- **Admin** – Gdy adapter pojawi się w wybranym repozytorium, wyszukaj **heiko** na liście adapterów. Zainstaluj go i sprawdź konfigurację przed zmianą adresu W600. Latest i Stable to osobne kanały.
+- **npm** – Dopiero po opublikowaniu wersji wykonaj w katalogu kontrolera `npm install --omit=dev iobroker.heiko@0.14.0`. Przy pierwszej instalacji dodaj instancję poleceniem `iobroker add heiko --enabled false`. Podczas aktualizacji zatrzymaj i zachowaj dotychczasową instancję.
+- **Aktualizacja** – Wersja 0.14.0 wymaga Node.js 22.22.2 lub nowszego. Ustawienia nasłuchiwania są przenoszone do `bind` i `port`. Po aktualizacji sprawdź adres, port, przekazywanie i zapis surowych ramek. W nowych instancjach obie opcje są wyłączone. Zachowaj kopię wcześniejszych ustawień.
+- **Usunięcie** – Przywróć poprzedni adres docelowy W600, zatrzymaj i usuń wybraną instancję w Admin. Jeżeli nie potrzebujesz innych instancji, odinstaluj adapter.
+
+### Przykład ręcznej instalacji 0.13.2
+
+Dostosuj nazwę pliku do pobranej wersji. W 0.13.2 przekazywanie danych i zapis ramek są domyślnie włączone. Sprawdź obie opcje przed uruchomieniem.
 
 1. Pobierz `iobroker.heiko-0.13.2.tgz` i `SHA256SUMS` z [wydania v0.13.2](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.2).
 2. Sprawdź sumę SHA-256 i umieść pakiet w katalogu projektu kontrolera ioBroker.
@@ -58,7 +69,7 @@ Praca na rzeczywistym sprzęcie została potwierdzona dla HEIKO THERMAL 12 z W60
 ```bash
 npm install --omit=dev ./iobroker.heiko-0.13.2.tgz
 iobroker upload heiko
-iobroker add heiko
+iobroker add heiko --enabled false
 ```
 
 Przy aktualizacji istniejącej instancji nie dodawaj kolejnej. Najpierw wykonaj kopię zapasową ioBroker i zapisz konfigurację. Aktualizacja aktywnego mostu wymaga krótkiego przerwania połączenia W600.
@@ -77,11 +88,13 @@ Wybierz język polski w ioBroker Admin. Nazwy, opisy, grupy parametrów i konfig
 
 ## Chmura producenta
 
-`upstreamEnabled` włącza lub wyłącza transparentne przekazywanie w obu kierunkach. Domyślnie przekazywanie jest włączone; aktualizacja nie zmienia zapisanej konfiguracji. Przekazywany jest strumień protokołu urządzenia, w tym identyfikator modułu, pomiary, ustawienia i polecenia chmury.
+`upstreamEnabled` włącza lub wyłącza transparentne przekazywanie w obu kierunkach. W nowych instancjach przekazywanie jest wyłączone; aktualizacja nie zmienia zapisanej konfiguracji. Przekazywany jest strumień protokołu urządzenia, w tym identyfikator modułu, pomiary, ustawienia i polecenia chmury.
 
 Po wyłączeniu przekazywania adapter nie zestawia tego połączenia. Można korzystać z odczytu i sterowania lokalnego; automatyczne ACK bez serwera wymaga osobnego włączenia `autoAckWithoutUpstream` (domyślnie wyłączone). Oddzielny klient API chmury ma własne opcje. Przy aktywnym przekazywaniu polecenia producenta nie są filtrowane przez lokalne opcje zapisu.
 
 ## Dane i sterowanie
+
+Po utracie połączenia traktuj dane jako niedostępne. Pomiary CMD01 tracą ważność po pięciu minutach, a ustawienia CMD02 po godzinie. Sprawdzaj jakość oraz czas odczytu. Sterowanie bezpośrednie wymaga ramki CMD01 lub CMD02 z bieżącej sesji z odpowiednio 182 lub 554 bajtami danych. Po włączeniu `command.rawHex` dozwolone jest wyłącznie pojedyncze zapytanie odczytu CMD06 lub CMD07 z prawidłowym CRC.
 
 - `realtime`: dane bieżące. `realtime.Tuo` to temperatura zasilania, `realtime.Tui` temperatura powrotu, `realtime.Frequency` częstotliwość sprężarki.
 - `status.effectiveFlowSetpoint`: aktualny efektywny cel regulatora. Przy aktywnej krzywej grzewczej nie należy mylić go ze stałym celem `control.heatingSetpoint`.

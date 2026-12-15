@@ -34,14 +34,4 @@ endorsement by those organizations.
 
 ## Adapter Artwork
 
-The adapter icon was supplied by the project owner as AI-generated artwork for
-use in this adapter. Its provenance is based on that contribution; no independent
-copyright or trademark clearance has been performed. It is not an official
-manufacturer logo. Questions about artwork permissions should be raised with
-the repository owner before reuse outside this project.
-
-Embedded C2PA provenance metadata was removed from the distribution icon for
-privacy. Its PNG image data was preserved without recompression. This metadata
-removal is not an independent verification of the artwork's origin or rights.
-
-This notice is a provenance summary, not an independent legal or security audit.
+The geometric heat pump icon was drawn in SVG for this project with AI assistance. The PNG is rendered from admin/heiko.svg. Both are distributed under the project MIT license. No manufacturer logo is used.

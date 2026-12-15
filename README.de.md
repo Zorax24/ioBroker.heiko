@@ -2,9 +2,11 @@
 
 # ioBroker.heiko
 
-**Version: `0.13.2`**
+**0.14.0 · unveröffentlicht**
 
-ioBroker-Adapter für HEIKO-Wärmepumpen mit W600-TCP-Schnittstelle. Dieses Repository enthält ausschließlich einen ioBroker-Adapter und keine Home-Assistant-Integration.
+[![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
+
+Unabhängiges Community-Projekt für [HEIKO](https://heiko.pl/)-Wärmepumpen mit USR-W600. Es besteht keine Verbindung zum Hersteller. Für Home Assistant gibt es eine [eigene Integration](https://github.com/Zorax24/home-assistant-heiko).
 
 Dieses Projekt wurde mit KI-Unterstützung nach einem Vibe-Coding-Ansatz entwickelt. Diese Dokumentation informiert über abgeschlossene Tests, unterstützte Hardware und bekannte Einschränkungen.
 
@@ -55,12 +57,20 @@ Der Adapter wird an einer HEIKO THERMAL 12 dauerhaft produktiv eingesetzt, einsc
 
 ### Voraussetzungen
 
-- Deklarierte Paketuntergrenze: Node.js `>=20`; die ioBroker-Metadaten verlangen js-controller `>=6.0.11` und Admin `>=7.6.20`.
+- Deklarierte Paketuntergrenze: Node.js `>=22.22.2`; die ioBroker-Metadaten verlangen js-controller `>=6.0.11` und Admin `>=7.6.20`.
 - ioBroker empfiehlt derzeit Node.js 24 und npm 11; der [Validierungsbericht](docs/validation.de.md) beschreibt Prüfumfang und Grenzen dieses Releases.
 - Ein Regler/W600 mit dem dokumentierten Frame-Format und ein Netzwerkpfad vom W600 zum ioBroker-Host. Sensornamen bezeichnen Protokollfelder und garantieren nicht, dass jeder Sensor eingebaut ist oder Werte liefert.
 - Bei aktivierter transparenter Weiterleitung benötigt der ioBroker-Host ausgehenden TCP-Zugriff auf `www.myheatpump.com:18899`.
 
-### Release installieren
+### Installation und Migration
+
+- **Admin** – Sobald der Adapter im gewählten Repository gelistet ist, unter Adapter nach **heiko** suchen und installieren. Die Instanz prüfen, bevor das W600 umgestellt wird. Latest und Stable sind getrennte Kanäle.
+- **npm** – Erst nach Veröffentlichung der Version im Controller-Projektverzeichnis `npm install --omit=dev iobroker.heiko@0.14.0` ausführen. Nur bei Erstinstallation mit `iobroker add heiko --enabled false` eine Instanz anlegen. Beim Update die bestehende Instanz stoppen und weiterverwenden.
+- **Manuell** – Im Beispiel unten den Dateinamen an das heruntergeladene Paket anpassen. Bei 0.13.2 sind Weiterleitung und Rohdatenspeicherung standardmäßig eingeschaltet. Vor dem Start beides prüfen.
+- **Update** – Vor 0.14.0 mindestens Node.js 22.22.2 installieren. Der Adapter übernimmt die Listener-Einstellungen in `bind` und `port`. Nach dem Update Adresse, Port, Weiterleitung und Rohdatenspeicherung prüfen. Bei neuen Instanzen sind beide Optionen aus. Alte Konfiguration für eine Rückkehr sichern.
+- **Entfernen** – Zuerst den ursprünglichen W600-Zielserver wiederherstellen. In Admin die gewünschte Instanz stoppen und löschen. Wenn keine Instanzen mehr benötigt werden, unter Adapter deinstallieren.
+
+### Manuelles Beispiel für Version 0.13.2
 
 Lade `iobroker.heiko-0.13.2.tgz` und `SHA256SUMS` von der [Release-Seite `v0.13.2`](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.2) herunter. Prüfe die Prüfsumme und behalte das Paket als lokale Datei im ioBroker-Controller-Projektverzeichnis. Tokens oder Kontodaten gehören niemals in Installationsbefehle oder Diagnoseberichte.
 
@@ -87,9 +97,9 @@ Paketvorgaben:
 | --- | --- | --- |
 | W600-Bridge | Aktiviert | Nimmt die eingehende TCP-Clientverbindung des W600 an |
 | Listen-Adresse / Port | `0.0.0.0:8899` | Adapter-Listener auf dem ioBroker-Host |
-| Upstream-Weiterleitung | Aktiviert | Leitet an `www.myheatpump.com:18899` weiter |
+| Upstream-Weiterleitung | Deaktiviert | Leitet an `www.myheatpump.com:18899` weiter |
 | `autoAckWithoutUpstream` | `false` | Ohne ausdrückliche Freigabe keine lokalen ACKs |
-| `retainRawFrames` | `true` | Bewahrt Frame-Payloads in States und Diagnosen auf |
+| `retainRawFrames` | `false` | Bewahrt Frame-Payloads in States und Diagnosen auf |
 | Direkte W600-Schreibzugriffe | Deaktiviert | Standardmäßig keine adapterseitigen W600-Steuerungen |
 | MyHeatPump-Cloud-API / Cloud-Schreibzugriffe | Deaktiviert / deaktiviert | Separater API-Client und Schreibfreigabe sind optional |
 
@@ -112,9 +122,11 @@ Die Weiterleitung wird in den Instanzeinstellungen konfiguriert:
 
 Der Adapter leitet Bytes unverändert weiter und dekodiert eine passive Kopie. `directWritesEnabled` und `cloudWritesEnabled` betreffen nur adapterseitige Schreibzugriffe; sie filtern keine weitergeleiteten Herstellerbefehle und sind keine Firewall-Regeln. Der separate Cloud-API-Client ist optional und wird weder für die TCP-Weiterleitung noch für lokale W600-Steuerungen benötigt.
 
-Verwende eine Bridge-Instanz pro Wärmepumpe. Jede Bridge-Instanz benötigt einen eindeutigen Listen-Port. Telemetrie mehrerer W600-Clients teilt sich den ioBroker-Objektnamensraum der Instanz; direkte Schreibzugriffe benötigen genau eine aktive W600-Sitzung und werden bei Mehrdeutigkeit abgewiesen. Nach einer Wiederverbindung aktualisiert der erste gültige Geräte-Frame die Direkt-Schreibbereitschaft für die neue Sitzung.
+Verwende eine Bridge-Instanz pro Wärmepumpe. Jede Bridge-Instanz benötigt einen eindeutigen Listen-Port. Telemetrie mehrerer W600-Clients teilt sich den ioBroker-Objektnamensraum der Instanz; direkte Schreibzugriffe benötigen genau eine aktive W600-Sitzung und werden bei Mehrdeutigkeit abgewiesen. Nach einer Wiederverbindung aktualisiert der erste erkannte CMD01- oder CMD02-Frame die Direkt-Schreibbereitschaft für die neue Sitzung.
 
 ## Alltagsbedienung und Datenpunkte
+
+Bei Verbindungsabbruch gelten Messwerte als nicht verfügbar. CMD01-Messwerte verfallen nach fünf Minuten, CMD02-Einstellungen nach einer Stunde. In Automationen Qualität und Zeitstempel prüfen. Direkte Steuerung erfordert in der aktuellen Sitzung einen bekannten CMD01- oder CMD02-Datensatz mit 182 bzw. 554 Byte Nutzdaten. Selbst bei Freigabe akzeptiert `command.rawHex` nur eine einzelne CRC-gültige CMD06- oder CMD07-Leseanfrage.
 
 Die Alltagssteuerungen sind `control.power`, `control.mode`, `control.heatingSetpoint`, `control.coolingSetpoint` und `control.hotWaterSetpoint`. Aktiviere direkte W600-Schreibzugriffe bewusst in den Instanzeinstellungen und prüfe vor der Bedienung `control.directWriteReady`. Schreibzugriffe werden nacheinander abgearbeitet und erst nach frischer, passender Einstellungs-Rückmeldung als erfolgreich gemeldet. Nach einem Timeout vor einem erneuten Versuch den aktuellen Wert prüfen.
 
@@ -157,7 +169,7 @@ Weitere Prüf- und Wiederherstellungsschritte: [Betrieb](docs/operations.de.md).
 
 ## Datenschutz und Diagnosen
 
-Rohframes werden standardmäßig aufbewahrt. `retainRawFrames=false` unterdrückt rohe Frame-/Diagnose-Payloads und Rohfelder in Schreibprotokollen und leert gespeicherte Frame-/CMD05-Historie. Strukturierte Telemetrie sowie vom Bediener eingegebenes `command.rawHex` und dessen Ergebnis werden dadurch nicht gelöscht. States und Logs vertraulich behandeln; Gerätekennungen, Hostdetails, Rohdaten und haushaltsbezogene Telemetrie vor dem Teilen anonymisieren.
+Neue Instanzen speichern standardmäßig keine Rohframes. `retainRawFrames=false` unterdrückt rohe Frame-/Diagnose-Payloads und Rohfelder in Schreibprotokollen und leert gespeicherte Frame-/CMD05-Historie. Strukturierte Telemetrie sowie vom Bediener eingegebenes `command.rawHex` und dessen Ergebnis werden dadurch nicht gelöscht. States und Logs vertraulich behandeln; Gerätekennungen, Hostdetails, Rohdaten und haushaltsbezogene Telemetrie vor dem Teilen anonymisieren.
 
 ## Dokumentation
 
@@ -167,6 +179,10 @@ Rohframes werden standardmäßig aufbewahrt. `retainRawFrames=false` unterdrück
 - [Validierungsumfang und Belege](docs/validation.de.md)
 - [Drittanbieterhinweise](THIRD_PARTY_NOTICES.md)
 
+## Änderungen
+
+[Versionsgeschichte](CHANGELOG.md)
+
 ## Lizenz
 
-Der Adapter-Quellcode behält seine bestehende MIT-Lizenz und den erforderlichen Copyright-Hinweis; siehe [LICENSE](LICENSE) und [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Das vom Projekteigentümer bereitgestellte KI-generierte Icon und kurze Hersteller-Optionsbezeichnungen sind für diesen Adapter enthalten; Herkunft und Rechte wurden nicht unabhängig geklärt. Herstellernamen und Protokollkonstanten dienen der Interoperabilität und bedeuten keine Herstellerunterstützung. Die MIT-Lizenz des Adapters gewährt keine uneingeschränkten Wiederverwendungsrechte an fremden Grafiken, Namen oder Marken.
+[MIT](LICENSE). Hinweise zu Marken, Optionsbezeichnungen und Grafik stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

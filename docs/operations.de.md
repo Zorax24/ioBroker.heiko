@@ -4,6 +4,8 @@
 
 Diese Anleitung behandelt Installation und Betrieb des ioBroker-Adapters.
 
+Aktuelle Installationswege und Migration siehe [Schnellstart](../README.de.md#schnellstart). Das folgende Beispiel für 0.13.1 verwendet ältere Vorgaben mit aktiver Weiterleitung und Rohdatenspeicherung.
+
 ## Lokales Releasepaket installieren
 
 Öffne die [Release-Seite `v0.13.1`](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.13.1) und lade `iobroker.heiko-0.13.1.tgz` und `SHA256SUMS` herunter. Prüfe vor der Installation die Prüfsumme. Falls GitHub eine Anmeldung verlangt, verwende ein Konto mit Zugriff auf das Repository. Tokens oder Zugangsdaten gehören nicht in Befehle, Adaptereinstellungen oder Supportberichte. Behalte das Archiv am Installationsort: npm vermerkt eine lokale Dateiabhängigkeit und kann das Paket bei späterer Paketpflege erneut benötigen.
@@ -19,7 +21,7 @@ Der lokale Tarball wurde in einer Debian-13-Entwicklungsinstanz für ioBroker in
 
 ## W600-Bridge konfigurieren
 
-Paketvorgaben: Bridge aktiviert, Listener `0.0.0.0:8899`, Upstream-Weiterleitung an `www.myheatpump.com:18899` aktiviert, lokales Auto-ACK deaktiviert, direkte W600-Schreibzugriffe deaktiviert, Rohframe-Aufbewahrung aktiviert, Cloud-API deaktiviert und Cloud-Schreibzugriffe deaktiviert.
+Paketvorgaben: Bridge aktiviert, Listener `0.0.0.0:8899`, Upstream-Weiterleitung an `www.myheatpump.com:18899` deaktiviert, lokales Auto-ACK deaktiviert, direkte W600-Schreibzugriffe deaktiviert, Rohframe-Aufbewahrung deaktiviert, Cloud-API deaktiviert und Cloud-Schreibzugriffe deaktiviert.
 
 Das W600 ist TCP-Client und initiiert die Verbindung zum ioBroker-Listener. Der Adapter öffnet die ausgehende Verbindung zum konfigurierten Upstream. Für einen lokalen Test an Loopback binden. Bei einer Installation Bind-Adresse und Firewall vor dem Start prüfen; den Listener nicht im öffentlichen Internet verfügbar machen. Ein reines Dokumentationsbeispiel ist Adapter `192.0.2.10:8899` und W600 `192.0.2.20`; diese Adressen sind für Beispiele reserviert.
 
@@ -27,7 +29,7 @@ Nur erforderliche Verbindungen erlauben: W600 zum Adapter-Listener und bei aktiv
 
 ## Instanzen und Sitzungen
 
-Eine Bridge-Instanz pro Wärmepumpe verwenden und für jede Instanz auf demselben Host einen eigenen Listen-Port festlegen. Jedes W600 auf Host und Port seiner Instanz konfigurieren. Telemetrie mehrerer W600-Clients kann denselben Instanz-Namensraum nutzen; direkte Schreibzugriffe werden nur bei genau einer aktiven W600-Sitzung angenommen und bei Mehrdeutigkeit abgewiesen. Nach einer Wiederverbindung aktualisiert der erste gültige Geräte-Frame die Direkt-Schreibbereitschaft.
+Eine Bridge-Instanz pro Wärmepumpe verwenden und für jede Instanz auf demselben Host einen eigenen Listen-Port festlegen. Jedes W600 auf Host und Port seiner Instanz konfigurieren. Telemetrie mehrerer W600-Clients kann denselben Instanz-Namensraum nutzen; direkte Schreibzugriffe werden nur bei genau einer aktiven W600-Sitzung angenommen und bei Mehrdeutigkeit abgewiesen. Nach einer Wiederverbindung aktualisiert der erste erkannte CMD01- oder CMD02-Frame die Direkt-Schreibbereitschaft.
 
 `bridge.activeClients`, `info.connection`, `info.bridgeListening`, `meta.last_seen` und `bridge.upstreamConnected` zeigen verschiedene Teile des Verbindungspfads. Ein TCP-Socket allein belegt weder aktuelle Telemetrie noch einen aktiven Upstream. Bedingungen für direkte und Cloud-Schreibzugriffe stehen unter [Steuerungen](controls.de.md).
 
@@ -55,7 +57,7 @@ Vor der Entfernung den W600-/Netzwerkpfad wiederherstellen, der vor der lokalen 
 | `info.connection` true, aber `meta.last_seen` veraltet | TCP-Verbindung ist keine aktuelle Telemetrie. Reglerdatenpfad, `diagnostics.realtimeUpdates` und Zeitstempel prüfen. |
 | `bridge.upstreamConnected` ist false | `upstreamEnabled`, DNS/Netzwerkzugriff auf `www.myheatpump.com:18899`, `bridge.lastUpstreamError` und Wiederverbindungszähler prüfen. Lokales Auto-ACK ist standardmäßig aus und stellt keinen Cloud-/App-Zugriff her. |
 | Messwerte fehlen oder sind null | `-99`, NaN, null und nicht endliche Werte bedeuten nicht verfügbar, nicht null. Optionale Sensoren gibt es nicht in jeder Konfiguration. |
-| `control.directWriteReady` ist false | Prüfen, ob Direktschreiben aktiviert, genau eine W600-Sitzung aktiv und ein gültiger Frame-Kontext eingetroffen ist. Nach Wiederverbindung aktualisiert der erste gültige Geräte-Frame die Bereitschaft. |
+| `control.directWriteReady` ist false | Prüfen, ob Direktschreiben aktiviert, genau eine W600-Sitzung aktiv und ein gültiger Frame-Kontext eingetroffen ist. Nach Wiederverbindung aktualisiert der erste erkannte CMD01- oder CMD02-Frame die Bereitschaft. |
 | Cloud-Schreibzugriffe werden abgewiesen | Cloud-API-/Schreibfreigabe, `control.deviceOnline`, Geräteauswahl und bei Nutzung der W600-Bridge den Upstream prüfen. `control.available` allein beweist keinen Online-Status. |
 | Eine Bridge funktioniert, die zweite kann nicht lauschen | Den Instanzen unterschiedliche Ports zuweisen und jedes W600 auf die vorgesehene Instanz zeigen lassen. |
 

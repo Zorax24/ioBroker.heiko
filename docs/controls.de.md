@@ -6,7 +6,7 @@ Diese Seite beschreibt die ioBroker-Steuerungen des Adapters. Schreibzugriffe k�
 
 ## Bereitschaft und Status
 
-- `control.directWriteReady`: Direktschreiben ist aktiviert, genau eine W600-Sitzung ist aktiv und für diese Sitzung liegt ein gültiger Frame-Kontext vor. Nach einer Wiederverbindung aktualisiert der erste gültige Geräte-Frame die Bereitschaft für die neue Sitzung.
+- `control.directWriteReady`: Direktschreiben ist aktiviert, genau eine W600-Sitzung ist aktiv und für diese Sitzung liegt ein gültiger Frame-Kontext vor. Nach einer Wiederverbindung aktualisiert der erste erkannte CMD01- oder CMD02-Frame die Bereitschaft für die neue Sitzung.
 - `control.writeReady`: Mindestens ein konfigurierter Schreibpfad ist bereit; vor dem Schreiben den jeweiligen Pfad-State prüfen.
 - `control.cloudConnected`: Cloud-Authentifizierung/-Synchronisierung wurde abgeschlossen.
 - `control.deviceOnline`: Von der Cloud gemeldeter Online-Status. Cloud-Schreibzugriffe verlangen ausdrücklich den Wert true.
@@ -73,8 +73,8 @@ Das Standardintervall beträgt 60 Sekunden und ist auf 15-3600 Sekunden begrenzt
 
 `command.republishCachedData` liest die gespeicherten `frames.cmd_01` und `frames.cmd_02`. Voraussetzung sind `retainRawFrames=true`, vollständige CRC-gültige Frames im Cache, genau eine aktive W600-Sitzung, ein aktiver Upstream und passender aktueller Modulkontext. Die Frames können alt sein und sind keine frische Messung. Bei deaktivierter Rohframe-Aufbewahrung funktioniert dieser Befehl nicht.
 
-`allowRawHexControl` ist standardmäßig false. Rohframes nur mit unabhängig bestätigter Protokollevidenz freischalten oder senden. Das vom Bediener eingegebene `command.rawHex` und dessen Ergebnis sind von der passiven Frame-Aufbewahrung getrennt und bleiben auch bei `retainRawFrames=false` vertraulich.
+`allowRawHexControl` ist standardmäßig false. Bei Verbindungsabbruch gelten Messwerte als nicht verfügbar. CMD01-Messwerte verfallen nach fünf Minuten, CMD02-Einstellungen nach einer Stunde. In Automationen Qualität und Zeitstempel prüfen. Direkte Steuerung erfordert in der aktuellen Sitzung einen bekannten CMD01- oder CMD02-Datensatz mit 182 bzw. 554 Byte Nutzdaten. Selbst bei Freigabe akzeptiert `command.rawHex` nur eine einzelne CRC-gültige CMD06- oder CMD07-Leseanfrage. Das vom Bediener eingegebene `command.rawHex` und dessen Ergebnis sind von der passiven Frame-Aufbewahrung getrennt und bleiben auch bei `retainRawFrames=false` vertraulich.
 
-`upstreamEnabled` ist standardmäßig true und `autoAckWithoutUpstream` false. Bei ausdrücklich aktiviertem Auto-ACK bestätigt der Adapter gültige CMD01-/CMD02-Frames lokal, wenn der Upstream nicht verfügbar ist, sowohl bei absichtlicher Deaktivierung als auch bei einem Ausfall. Die lokalen Tests decken auch Bridge-Pause/Fortsetzen und Wiederherstellung ab. Lokale ACKs stellen keine MyHeatPump-Cloud-/App-Steuerung bereit.
+`upstreamEnabled` ist standardmäßig false und `autoAckWithoutUpstream` false. Bei ausdrücklich aktiviertem Auto-ACK bestätigt der Adapter gültige CMD01-/CMD02-Frames lokal, wenn der Upstream nicht verfügbar ist, sowohl bei absichtlicher Deaktivierung als auch bei einem Ausfall. Die lokalen Tests decken auch Bridge-Pause/Fortsetzen und Wiederherstellung ab. Lokale ACKs stellen keine MyHeatPump-Cloud-/App-Steuerung bereit.
 
 Ein Teil der vom Adapter erzeugten Validierungsmeldungen ist zweisprachig. Betriebssystem- und Hersteller-/Cloud-Fehlerdetails bleiben im Originaltext und können eine andere Sprache verwenden.
