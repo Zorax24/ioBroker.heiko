@@ -95,3 +95,15 @@ export function parameterStateValue(
     }
     return definition.type === 'boolean' ? value !== 0 : value;
 }
+
+/** New instances use portable IDs. Existing namespaces keep their original spelling. */
+export function portableId(id: string): string {
+    return id
+        .replaceAll('ä', 'ae')
+        .replaceAll('ö', 'oe')
+        .replaceAll('ü', 'ue')
+        .replaceAll('Ä', 'Ae')
+        .replaceAll('Ö', 'Oe')
+        .replaceAll('Ü', 'Ue')
+        .replaceAll('ß', 'ss');
+}

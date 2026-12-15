@@ -1,3 +1,4 @@
+import translations from '../../admin/state-translations.json';
 import { polishText } from './polish';
 
 export interface BilingualText {
@@ -353,19 +354,29 @@ export const OBJECT_LOCALIZATION: Record<string, LocalizedObjectText> = {
     },
 };
 
+export function translatedText(text: BilingualText): BilingualText {
+    const dictionary: Record<string, Record<string, string>> = translations;
+    return { ...dictionary[text.en], ...text, pl: text.pl ?? polishText(text.en) };
+}
+
+function localizationKey(id: string): string {
+    return id === 'Einstellungen.AnzahlBestaetigteParameter' ? 'Einstellungen.AnzahlBestätigteParameter' : id;
+}
+
 export function localizedName(id: string, fallback: string | BilingualText): BilingualText {
     const text =
-        OBJECT_LOCALIZATION[id]?.name ?? (typeof fallback === 'string' ? { en: fallback, de: fallback } : fallback);
-    return { ...text, pl: text.pl ?? polishText(text.en) };
+        OBJECT_LOCALIZATION[localizationKey(id)]?.name ??
+        (typeof fallback === 'string' ? { en: fallback, de: fallback } : fallback);
+    return translatedText(text);
 }
 
 export function localizedDescription(id: string, fallback?: string | BilingualText): BilingualText | undefined {
-    const description = OBJECT_LOCALIZATION[id]?.desc;
+    const description = OBJECT_LOCALIZATION[localizationKey(id)]?.desc;
     if (description) {
-        return { ...description, pl: description.pl ?? polishText(description.en) };
+        return translatedText(description);
     }
     if (typeof fallback === 'string') {
-        return { en: fallback, de: fallback, pl: polishText(fallback) };
+        return translatedText({ en: fallback, de: fallback });
     }
-    return fallback ? { ...fallback, pl: fallback.pl ?? polishText(fallback.en) } : undefined;
+    return fallback ? translatedText(fallback) : undefined;
 }

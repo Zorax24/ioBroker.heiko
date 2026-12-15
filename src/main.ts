@@ -11,7 +11,7 @@ import {
 import {
     normalizeConfirmedParameterValue,
     PARAMETER_BY_SETTING_INDEX,
-    PARAMETER_BY_STATE_ID,
+    portableId,
     PARAMETER_DEFINITIONS,
     PARAMETER_SECTIONS,
     parameterStateValue,
@@ -40,7 +40,7 @@ import {
 import type { DecodedFrame, FrameContext, FrameDirection } from './lib/protocol';
 import { stringifyPayload } from './lib/value';
 import type { ParsedTelemetryValue } from './lib/value';
-import { localizedDescription, localizedName } from './lib/object-localization';
+import { localizedDescription, localizedName, translatedText } from './lib/object-localization';
 import type { BilingualText } from './lib/object-localization';
 import { polishStates } from './lib/polish';
 
@@ -304,14 +304,17 @@ function localizedStateDescription(
         return description;
     }
     const label = localizedName(id, name);
-    return {
+    return translatedText({
         en: `Adapter state for ${label.en}.`,
         de: `Adapterstatus für ${label.de}.`,
         pl: `Stan adaptera: ${label.pl}.`,
-    };
+    });
 }
 
 class Heiko extends utils.Adapter {
+    private parameterId = portableId;
+    private parameters = PARAMETER_DEFINITIONS;
+    private parametersById = new Map<string, ConfirmedParameterDefinition>();
     private bridgeServer: net.Server | null = null;
     private readonly sessions = new Set<BridgeSession>();
     private readonly dynamicFrameStates = new Set<string>();
@@ -384,6 +387,16 @@ class Heiko extends utils.Adapter {
                 native: { bind: this.config.bind, port: this.config.port, listenHost: null, listenPort: null },
             });
         }
+        // Never rename IDs underneath existing scripts, aliases or history.
+        if (await this.getObjectAsync('Einstellungen.AnzahlBestätigteParameter')) {
+            this.parameterId = (id) => id;
+        }
+        this.parameters = PARAMETER_DEFINITIONS.map((definition) => ({
+            ...definition,
+            stateId: this.parameterId(definition.stateId),
+            sectionId: this.parameterId(definition.sectionId),
+        }));
+        this.parametersById = new Map(this.parameters.map((definition) => [definition.stateId, definition]));
         await this.ensureObjects();
         await this.clearRetainedFrameDataWhenDisabled();
         await this.migrateLegacyParameterObjects();
@@ -1107,7 +1120,7 @@ class Heiko extends utils.Adapter {
             ids.add('settings.rawJson');
             ids.add('status.heatingCurveActive');
             SETTINGS_FIELDS.forEach((field) => ids.add(`settings.${field.semanticId}`));
-            PARAMETER_DEFINITIONS.forEach((field) => ids.add(field.stateId));
+            this.parameters.forEach((field) => ids.add(field.stateId));
             if (!this.cloudSnapshot) {
                 WRITABLE_CLOUD_CONTROL_IDS.forEach((id) => ids.add(id));
             }
@@ -1244,7 +1257,7 @@ class Heiko extends utils.Adapter {
         );
         await this.setNumericTelemetryState('control.heatingSetpoint', heatingTarget);
         await this.setNumericTelemetryState('control.hotWaterSetpoint', hotWaterTarget);
-        for (const definition of PARAMETER_DEFINITIONS) {
+        for (const definition of this.parameters) {
             const rawId = `setting_${definition.settingIndex.toString().padStart(3, '0')}`;
             await this.setStateChangedAsync(definition.stateId, parameterStateValue(definition, values[rawId]), true);
         }
@@ -1326,7 +1339,7 @@ class Heiko extends utils.Adapter {
         }
 
         const localId = id.slice(this.namespace.length + 1);
-        const parameterDefinition = PARAMETER_BY_STATE_ID.get(localId);
+        const parameterDefinition = this.parametersById.get(localId);
         if (parameterDefinition) {
             await this.handleConfirmedParameterWrite(parameterDefinition, state.val);
             return;
@@ -1772,7 +1785,7 @@ class Heiko extends utils.Adapter {
     }
 
     private async restoreDirectWriteState(localId: string): Promise<void> {
-        const definition = PARAMETER_BY_STATE_ID.get(localId);
+        const definition = this.parametersById.get(localId);
         const controlIndex = Object.prototype.hasOwnProperty.call(DIRECT_CONTROL_PARAMETERS, localId)
             ? DIRECT_CONTROL_PARAMETERS[localId as DirectWritableControlId]
             : undefined;
@@ -2777,7 +2790,7 @@ class Heiko extends utils.Adapter {
         await this.ensureNumberState(
             'status.activeFunctionCode',
             'Aktive Funktion',
-            'level.mode',
+            'value',
             undefined,
             true,
             false,
@@ -2811,7 +2824,7 @@ class Heiko extends utils.Adapter {
                 protocolCommand: 'CMD02',
                 parameter: 'par24',
                 parameterIndex: 23,
-                sourceState: 'Einstellungen.HeizKühlkreis1.HeizkurveAktivieren',
+                sourceState: this.parameterId('Einstellungen.HeizKühlkreis1.HeizkurveAktivieren'),
                 mappingConfidence: 'verified-official-form-and-live-cmd02',
             },
         );
@@ -2941,13 +2954,16 @@ class Heiko extends utils.Adapter {
 
         await this.ensureChannel('Einstellungen', 'Bestätigte Einstellungen');
         for (const section of PARAMETER_SECTIONS) {
-            await this.ensureChannel(`Einstellungen.${section.id}`, { de: section.name, en: section.nameEn });
+            await this.ensureChannel(this.parameterId(`Einstellungen.${section.id}`), {
+                de: section.name,
+                en: section.nameEn,
+            });
         }
-        for (const definition of PARAMETER_DEFINITIONS) {
+        for (const definition of this.parameters) {
             await this.ensureConfirmedParameterState(definition);
         }
         await this.ensureNumberState(
-            'Einstellungen.AnzahlBestätigteParameter',
+            this.parameterId('Einstellungen.AnzahlBestätigteParameter'),
             'Anzahl bestätigter Parameter',
             'value',
             undefined,
@@ -2962,7 +2978,11 @@ class Heiko extends utils.Adapter {
             true,
             false,
         );
-        await this.setStateAsync('Einstellungen.AnzahlBestätigteParameter', PARAMETER_DEFINITIONS.length, true);
+        await this.setStateAsync(
+            this.parameterId('Einstellungen.AnzahlBestätigteParameter'),
+            PARAMETER_DEFINITIONS.length,
+            true,
+        );
         await this.setStateAsync(
             'Einstellungen.AnzahlSchreibbareParameter',
             PARAMETER_DEFINITIONS.filter((definition) => definition.writable).length,
@@ -3122,7 +3142,7 @@ class Heiko extends utils.Adapter {
             common: {
                 name: localizedName('control.mode', 'Betriebsart'),
                 type: 'number',
-                role: 'level.mode',
+                role: 'level',
                 read: true,
                 write: true,
                 states: polishStates(
@@ -3238,7 +3258,7 @@ class Heiko extends utils.Adapter {
         }
 
         let migratedValues = 0;
-        for (const definition of PARAMETER_DEFINITIONS) {
+        for (const definition of this.parameters) {
             const legacyState = await this.getStateAsync(definition.legacyStateId);
             const currentState = await this.getStateAsync(definition.stateId);
             if (
@@ -3425,7 +3445,7 @@ class Heiko extends utils.Adapter {
         const common: ioBroker.StateCommon = {
             name: localizedName(definition.stateId, { en: definition.nameEn, de: definition.name }),
             type: definition.type,
-            role: definition.type === 'boolean' ? 'switch' : definition.pageControl === 'select' ? 'level' : 'value',
+            role: definition.type === 'boolean' ? 'switch' : definition.writable ? 'level' : 'value',
             read: true,
             write: definition.writable,
             desc: localizedDescription(definition.stateId, {
@@ -3504,7 +3524,6 @@ class Heiko extends utils.Adapter {
                 desc: localizedStateDescription(id, name, description),
                 read,
                 write,
-                def: null,
             },
             native,
         });
@@ -3525,7 +3544,7 @@ class Heiko extends utils.Adapter {
                 name: localized,
                 type: 'boolean',
                 role,
-                read,
+                read: role === 'button' ? false : read,
                 write,
                 def: false,
                 desc: localizedStateDescription(id, name),
