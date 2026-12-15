@@ -152,8 +152,8 @@ jobs:
           echo "$SHA256  $archive" > SHA256SUMS
           sha256sum -c SHA256SUMS
           tar -xOzf "$archive" package/package.json | jq -e --arg v "$VERSION" '.name=="iobroker.heiko" and .version==$v'
-          tar -xOzf "$archive" package/CHANGELOG.md > changes.md
-          awk '/^## /{if (found) exit; found=($2==ENVIRON["VERSION"])} found' changes.md > notes.md
+          tar -xOzf "$archive" package/README.md > changes.md
+          awk '/^## / || /^### /{if (found) exit; found=($1=="###" && $2==ENVIRON["VERSION"])} found' changes.md > notes.md
           test -s notes.md
           ! grep -qi unreleased notes.md
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" | jq -e --arg t "refs/tags/v$VERSION" 'all(.[]; .ref != $t)'

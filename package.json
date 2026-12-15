@@ -1,6 +1,6 @@
 {
     "name": "iobroker.heiko",
-    "version": "0.14.0",
+    "version": "0.14.1",
     "description": "Local HEIKO heat pump monitoring and confirmed control via the USR-W600 TCP bridge",
     "author": {
         "name": "Zorax24",
@@ -45,7 +45,7 @@
         "admin{,/!(src)/**}/*.{html,css,png,svg,jpg,js}",
         "build/**/*.js",
         "io-package.json",
-        "CHANGELOG.md",
+        "CHANGELOG_OLD.md",
         "MAPPING.md",
         "LICENSE",
         "README.md",

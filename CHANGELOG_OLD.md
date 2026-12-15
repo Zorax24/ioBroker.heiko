@@ -1,18 +1,4 @@
-# Changelog
-
-## 0.14.0 (2026-12-15)
-
-- Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
-- Disable upstream forwarding and raw-frame retention by default on new instances.
-- Use portable IDs on new instances and preserve existing parameter IDs. Translate object names and descriptions and align state roles with ioBroker.
-- Apply the same 16–24 °C whole-degree cooling limits to both local write paths.
-- Limit raw requests to reads and check frame shape and telemetry freshness.
-
-## 0.13.2
-
-- Add Polish configuration labels, display names and descriptions for all 128 parameters, telemetry and operating/control states.
-- Add Polish selection labels and a Polish quick-start guide. Existing object IDs, numeric options, ranges and control behavior remain unchanged.
-- Extend offline translation and installed-object checks. Diagnostic messages and vendor/OS errors retain their existing languages.
+# Release history through 0.13.1
 
 ## 0.13.1
 

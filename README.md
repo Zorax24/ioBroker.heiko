@@ -2,7 +2,7 @@
 
 # ioBroker.heiko
 
-**0.14.0 · 2026-12-15**
+**0.14.1 · 2026-12-15**
 
 [![Release QA](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml/badge.svg)](https://github.com/Zorax24/ioBroker.heiko/actions/workflows/test-and-release.yml) [![GitHub release](https://img.shields.io/github/v/release/Zorax24/ioBroker.heiko)](https://github.com/Zorax24/ioBroker.heiko/releases/latest) [![License](https://img.shields.io/github/license/Zorax24/ioBroker.heiko)](LICENSE)
 
@@ -65,19 +65,19 @@ The adapter is in ongoing productive use on a HEIKO THERMAL 12 installation, inc
 ### Installation and migration
 
 - **Admin**, once listed in your selected repository, search for **heiko** under Adapters, install it and review the instance before pointing the W600 at it. Latest and Stable are separate channels.
-- **npm**, only after the version is published, run `npm install --omit=dev iobroker.heiko@0.14.0` in the controller project directory. For a first installation run `iobroker add heiko --enabled false`. When updating, stop the existing instance and keep it instead of creating another one.
+- **npm**, run `npm install --omit=dev iobroker.heiko@0.14.1` in the controller project directory. For a first installation run `iobroker add heiko --enabled false`. When updating, stop the existing instance and keep it instead of creating another one.
 - **Manual installation** uses the release archive as shown below. Substitute the version you downloaded in the command. Version 0.13.2 enables forwarding and frame retention by default. Review both before starting.
-- **Upgrade** to Node.js 22.22.2 or later before installing 0.14.0. Listener settings migrate to `bind` and `port`. Check the address, port, forwarding and retention after updating. Both forwarding and raw-frame retention default to off for new instances. Keep a backup of the old configuration for rollback.
+- **Upgrade** to Node.js 22.22.2 or later before installing 0.14.1. Listener settings migrate to `bind` and `port`. Check the address, port, forwarding and retention after updating. Both forwarding and raw-frame retention default to off for new instances. Keep a backup of the old configuration for rollback.
 - **Removal** requires restoring the original W600 route first. Stop and delete only the intended instance in Admin. Uninstall the adapter under Adapters when no instances are needed.
 
-### Manual example from release 0.14.0
+### Manual example from release 0.14.1
 
-Download `iobroker.heiko-0.14.0.tgz` and `SHA256SUMS` from the [`v0.14.0` release page](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.0). Verify the checksum and keep the package as a local file in the ioBroker controller project directory. Never put tokens or account credentials in installation commands or diagnostics.
+Download `iobroker.heiko-0.14.1.tgz` and `SHA256SUMS` from the [`v0.14.1` release page](https://github.com/Zorax24/ioBroker.heiko/releases/tag/v0.14.1). Verify the checksum and keep the package as a local file in the ioBroker controller project directory. Never put tokens or account credentials in installation commands or diagnostics.
 
 The tested local package route, from that controller directory, is:
 
 ```sh
-npm install --omit=dev ./iobroker.heiko-0.14.0.tgz
+npm install --omit=dev ./iobroker.heiko-0.14.1.tgz
 iobroker add heiko --enabled false
 ```
 
@@ -183,6 +183,11 @@ New instances discard raw frames by default. `retainRawFrames=false` suppresses 
 
 ## Changelog
 
+### 0.14.1 (2026-12-15)
+
+- Update the installation guide and consolidate the release notes in the README. No changes to heat pump controls.
+- Use GitHub Actions for npm publishing with a verifiable build origin.
+
 ### 0.14.0 (2026-12-15)
 
 - Require Node.js 22.22.2 or later and migrate listener settings to `bind` and `port`.
@@ -193,9 +198,11 @@ New instances discard raw frames by default. `retainRawFrames=false` suppresses 
 
 ### 0.13.2
 
-- Add Polish configuration and state labels, descriptions and documentation.
+- Add Polish configuration labels, display names and descriptions for all 128 parameters, telemetry and operating/control states.
+- Add Polish selection labels and a Polish quick-start guide. Existing object IDs, numeric options, ranges and control behavior remain unchanged.
+- Extend offline translation and installed-object checks. Diagnostic messages and vendor/OS errors retain their existing languages.
 
-[Full changelog](CHANGELOG.md)
+[Earlier releases](CHANGELOG_OLD.md)
 
 ## License
 

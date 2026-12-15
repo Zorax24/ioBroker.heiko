@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "heiko",
-        "version": "0.14.0",
+        "version": "0.14.1",
         "news": {
+            "0.14.1": {
+                "en": "Update the installation guide and consolidate the release notes in the README. No changes to heat pump controls.",
+                "de": "Installationsanleitung aktualisiert und Versionshinweise in der README zusammengeführt. Die Wärmepumpensteuerung bleibt unverändert.",
+                "ru": "Обновлено руководство по установке. Список изменений перенесён в README. Управление тепловым насосом не изменилось.",
+                "pt": "Guia de instalação atualizado e notas de versão reunidas no README. O controlo da bomba de calor permanece inalterado.",
+                "nl": "De installatiehandleiding is bijgewerkt en de versiegeschiedenis staat in de README. De warmtepompbesturing blijft ongewijzigd.",
+                "fr": "Guide d’installation mis à jour et notes de version regroupées dans le README. Les commandes de la pompe à chaleur restent inchangées.",
+                "it": "Guida di installazione aggiornata e note di rilascio riunite nel README. I comandi della pompa di calore restano invariati.",
+                "es": "Guía de instalación actualizada y notas de versión reunidas en el README. El control de la bomba de calor no cambia.",
+                "pl": "Zaktualizowano instrukcję instalacji i zebrano informacje o wersjach w pliku README. Sterowanie pompą ciepła pozostaje bez zmian.",
+                "uk": "Оновлено інструкцію зі встановлення та зібрано примітки до випусків у README. Керування тепловим насосом не змінилося.",
+                "zh-cn": "更新安装指南，并将版本说明汇总到 README 中。热泵控制方式保持不变。"
+            },
             "0.14.0": {
                 "en": "Check data freshness, restrict raw requests to reads and migrate listener settings.",
                 "de": "Datenalter prüfen, Rohbefehle auf Lesezugriffe begrenzen und Listener-Einstellungen migrieren.",

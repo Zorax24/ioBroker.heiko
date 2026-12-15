@@ -56,7 +56,7 @@ for (const required of [
     'package/admin/i18n/pl.json',
     'package/build/lib/polish.js',
     'package/MAPPING.md',
-    'package/CHANGELOG.md',
+    'package/CHANGELOG_OLD.md',
     'package/LICENSE',
     'package/THIRD_PARTY_NOTICES.md',
 ]) {

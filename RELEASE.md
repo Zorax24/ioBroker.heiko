@@ -9,10 +9,10 @@ git fetch origin --tags
 git status --short
 git tag --list
 npm view iobroker.heiko versions --json
-npm version 0.14.0 --no-git-tag-version
+npm version 0.14.1 --no-git-tag-version
 ```
 
-The version command is an example for a checkout still on 0.13.2. Change common.version and add translated common.news in io-package.json. Keep at most seven entries. Update the changelog in README.md, the localized guides and CHANGELOG.md. Replace the unreleased marker with the actual release date only after approval and repeat all checks on that exact commit. Do not promise hardware compatibility without evidence. Check updated mappings against the verified catalog. Review the npm dependency diff. Release-script is optional. Its tag and push steps are intentionally outside local preparation.
+The version command is an example for a checkout still on 0.14.0. Change common.version and add translated common.news in io-package.json. Keep at most seven entries. Update the changelog in README.md, and the localized guides. Keep older entries in CHANGELOG_OLD.md. The workflow extracts the matching level-three version heading and release notes from the packaged README.md. Replace the unreleased marker with the actual release date only after approval and repeat all checks on that exact commit. Do not promise hardware compatibility without evidence. Check updated mappings against the verified catalog. Review the npm dependency diff. Release-script is optional. Its tag and push steps are intentionally outside local preparation.
 
 ## Verify the exact archive
 
