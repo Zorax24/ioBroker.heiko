@@ -34,6 +34,8 @@ import {
     decodeSettingsPayload,
     extractFrames,
     formatMnNumber,
+    isSafeRawRequest,
+    sameFrameContext,
 } from './lib/protocol';
 import type { DecodedFrame, FrameContext, FrameDirection } from './lib/protocol';
 import { stringifyPayload } from './lib/value';
@@ -50,9 +52,10 @@ interface BridgeSession {
     unitSequenceRanges: Array<{ length: number; sequence: number }>;
     upstreamBuffer: Buffer;
     upstreamConnected: boolean;
-    upstreamReconnectTimer: ReturnType<typeof setTimeout> | null;
-    upstreamConnectTimer: ReturnType<typeof setTimeout> | null;
+    upstreamReconnectTimer: ioBroker.Timeout | undefined | null;
+    upstreamConnectTimer: ioBroker.Timeout | undefined | null;
     frameContext: FrameContext | null;
+    verifiedUntil: number;
     receivedChunkSequence: number;
     processing: Promise<void>;
     queuedBytes: number;
@@ -76,8 +79,8 @@ interface PendingDirectWrite {
     afterSequence: number;
     resolve: () => void;
     reject: (error: Error) => void;
-    timeout: ReturnType<typeof setTimeout>;
-    requestSettingsTimer: ReturnType<typeof setTimeout> | null;
+    timeout: ioBroker.Timeout | undefined;
+    requestSettingsTimer: ioBroker.Timeout | undefined | null;
 }
 
 interface DirectParameterWriteRequest {
@@ -91,6 +94,7 @@ interface DirectParameterWriteRequest {
 const MAPPING_SCHEMA_VERSION = 'cmd01-v5-cmd02-v4';
 const UPSTREAM_RECONNECT_DELAY_MS = 5_000;
 const UPSTREAM_CONNECT_TIMEOUT_MS = 15_000;
+const TELEMETRY_TTL_MS = { realtime: 300_000, settings: 3_600_000 };
 const MAX_QUEUED_BRIDGE_BYTES = 1_048_576;
 const CLOUD_CMD05_HISTORY_LIMIT = 50;
 const STATUS_SOURCE_REALTIME_IDS = new Set(['operationCode', 'flowSwitch', 'defrost', 'P0', 'P1', 'P2']);
@@ -324,7 +328,7 @@ class Heiko extends utils.Adapter {
     private upstreamReconnects = 0;
     private cloudClient: MyHeatPumpCloudClient | null = null;
     private cloudSnapshot: CloudControlSnapshot | null = null;
-    private cloudSyncTimer: ReturnType<typeof setInterval> | null = null;
+    private cloudSyncTimer: ioBroker.Interval | undefined | null = null;
     private cloudSyncInProgress = false;
     private cloudCmd05Count = 0;
     private cloudCmd05History: CloudCmd05Capture[] = [];
@@ -334,6 +338,11 @@ class Heiko extends utils.Adapter {
     private readyTask: Promise<void> | null = null;
     private latestSettings: Record<string, number | null> = {};
     private unloading = false;
+    private readonly telemetry = new Map<
+        keyof typeof TELEMETRY_TTL_MS,
+        { source: BridgeSession; timer: ioBroker.Timeout | undefined }
+    >();
+    private readinessTimer: ioBroker.Timeout | undefined | null = null;
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({
@@ -365,6 +374,16 @@ class Heiko extends utils.Adapter {
     }
 
     private async onReady(): Promise<void> {
+        // Controller upgrades may already have merged the new defaults.
+        // Consume legacy keys once and touch only the listener fields.
+        const { listenHost, listenPort } = this.config;
+        if (listenHost != null || listenPort != null) {
+            this.config.bind = listenHost ?? this.config.bind;
+            this.config.port = listenPort ?? this.config.port;
+            await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
+                native: { bind: this.config.bind, port: this.config.port, listenHost: null, listenPort: null },
+            });
+        }
         await this.ensureObjects();
         await this.clearRetainedFrameDataWhenDisabled();
         await this.migrateLegacyParameterObjects();
@@ -372,6 +391,9 @@ class Heiko extends utils.Adapter {
         await this.removeLegacyExternalInputObjects();
         await this.removeObsoleteTelemetryObjects();
         await this.migrateMappingStateValues();
+        await this.invalidateTelemetry('realtime');
+        await this.invalidateTelemetry('settings');
+        await this.setStateChangedAsync('control.deviceOnline', null, true);
         await this.subscribeStatesAsync('command.*');
         await this.subscribeStatesAsync('control.*');
         await this.subscribeStatesAsync('Einstellungen.*');
@@ -431,7 +453,15 @@ class Heiko extends utils.Adapter {
             }
             this.stopCloudControl();
             this.stopBridge();
+            for (const entry of this.telemetry.values()) {
+                this.clearTimeout(entry.timer);
+            }
+            this.telemetry.clear();
+            if (this.readinessTimer) {
+                this.clearTimeout(this.readinessTimer);
+            }
             await Promise.allSettled([...bridgeProcessing, ...controlTasks]);
+            await Promise.all([this.invalidateTelemetry('realtime'), this.invalidateTelemetry('settings')]);
             await Promise.all([
                 this.setStateChangedAsync('bridge.activeClients', 0, true),
                 this.setStateChangedAsync('bridge.upstreamConnected', false, true),
@@ -451,7 +481,7 @@ class Heiko extends utils.Adapter {
     }
 
     private startBridge(): void {
-        const listenEndpoint = resolveTcpEndpoint(this.config.listenHost, this.config.listenPort, '0.0.0.0', 8899);
+        const listenEndpoint = resolveTcpEndpoint(this.config.bind, this.config.port, '0.0.0.0', 8899);
         if (!listenEndpoint) {
             const message = 'Invalid bridge listen host or port; expected a host and TCP port from 1 to 65535';
             this.trackControlTask(this.setStateChangedAsync('info.connection', false, true));
@@ -522,6 +552,7 @@ class Heiko extends utils.Adapter {
             upstreamReconnectTimer: null,
             upstreamConnectTimer: null,
             frameContext: null,
+            verifiedUntil: 0,
             receivedChunkSequence: 0,
             processing: Promise.resolve(),
             queuedBytes: 0,
@@ -530,7 +561,7 @@ class Heiko extends utils.Adapter {
 
         this.sessions.add(session);
         this.trackControlTask(this.updateBridgeConnectionStates(remote));
-        this.log.info(`W600 connected from ${remote}`);
+        this.log.info('W600 connected');
 
         unitSocket.on('data', (chunk) => {
             const sequence = ++session.receivedChunkSequence;
@@ -550,7 +581,7 @@ class Heiko extends utils.Adapter {
             this.enqueueBridgeChunk(session, 'unit_to_cloud', chunk, sequence);
         });
         unitSocket.on('close', () => {
-            this.log.info(`W600 disconnected from ${remote}`);
+            this.log.info('W600 disconnected');
             this.closeSession(session);
         });
         unitSocket.on('error', (error) => {
@@ -586,7 +617,7 @@ class Heiko extends utils.Adapter {
         upstreamSocket.setNoDelay(true);
         upstreamSocket.setKeepAlive(true, 30_000);
         session.upstreamSocket = upstreamSocket;
-        session.upstreamConnectTimer = setTimeout(() => {
+        session.upstreamConnectTimer = this.setTimeout(() => {
             session.upstreamConnectTimer = null;
             if (!session.closed && session.upstreamSocket === upstreamSocket && !session.upstreamConnected) {
                 upstreamSocket.destroy(
@@ -597,7 +628,7 @@ class Heiko extends utils.Adapter {
 
         upstreamSocket.on('connect', () => {
             if (session.upstreamConnectTimer) {
-                clearTimeout(session.upstreamConnectTimer);
+                this.clearTimeout(session.upstreamConnectTimer);
                 session.upstreamConnectTimer = null;
             }
             if (session.closed || session.upstreamSocket !== upstreamSocket) {
@@ -633,7 +664,7 @@ class Heiko extends utils.Adapter {
                 return;
             }
             if (session.upstreamConnectTimer) {
-                clearTimeout(session.upstreamConnectTimer);
+                this.clearTimeout(session.upstreamConnectTimer);
                 session.upstreamConnectTimer = null;
             }
             session.upstreamConnected = false;
@@ -651,7 +682,7 @@ class Heiko extends utils.Adapter {
         upstreamSocket.on('error', (error) => {
             session.upstreamConnected = false;
             if (session.upstreamConnectTimer) {
-                clearTimeout(session.upstreamConnectTimer);
+                this.clearTimeout(session.upstreamConnectTimer);
                 session.upstreamConnectTimer = null;
             }
             if (!session.closed) {
@@ -672,7 +703,7 @@ class Heiko extends utils.Adapter {
             return;
         }
 
-        session.upstreamReconnectTimer = setTimeout(() => {
+        session.upstreamReconnectTimer = this.setTimeout(() => {
             session.upstreamReconnectTimer = null;
             if (session.closed) {
                 return;
@@ -707,11 +738,11 @@ class Heiko extends utils.Adapter {
         }
         session.closed = true;
         if (session.upstreamReconnectTimer) {
-            clearTimeout(session.upstreamReconnectTimer);
+            this.clearTimeout(session.upstreamReconnectTimer);
             session.upstreamReconnectTimer = null;
         }
         if (session.upstreamConnectTimer) {
-            clearTimeout(session.upstreamConnectTimer);
+            this.clearTimeout(session.upstreamConnectTimer);
             session.upstreamConnectTimer = null;
         }
         if (this.pendingDirectWrite?.session === session) {
@@ -730,6 +761,17 @@ class Heiko extends utils.Adapter {
         }
         this.sessions.delete(session);
         if (!this.unloading) {
+            this.trackControlTask(
+                session.processing.then(async () => {
+                    for (const [kind, entry] of this.telemetry) {
+                        if (entry.source === session) {
+                            await this.invalidateTelemetry(kind);
+                        }
+                    }
+                }),
+            );
+        }
+        if (!this.unloading) {
             this.trackControlTask(this.updateBridgeConnectionStates(''));
         }
     }
@@ -738,8 +780,7 @@ class Heiko extends utils.Adapter {
         if (this.unloading) {
             return;
         }
-        const activeClients = this.sessions.size;
-        await this.setStateChangedAsync('bridge.activeClients', activeClients, true);
+        await this.setStateChangedAsync('bridge.activeClients', this.sessions.size, true);
         if (this.unloading) {
             return;
         }
@@ -753,11 +794,11 @@ class Heiko extends utils.Adapter {
                 return;
             }
         }
-        await this.setStateChangedAsync('info.connection', activeClients > 0, true);
+        await this.setStateChangedAsync('info.connection', this.sessions.size > 0, true);
         if (this.unloading) {
             return;
         }
-        await this.setStateChangedAsync('bridge.status', activeClients > 0 ? 'online' : 'listening', true);
+        await this.setStateChangedAsync('bridge.status', this.sessions.size > 0 ? 'online' : 'listening', true);
         if (this.unloading) {
             return;
         }
@@ -792,7 +833,7 @@ class Heiko extends utils.Adapter {
             return;
         }
         if (session.queuedBytes + chunk.length > MAX_QUEUED_BRIDGE_BYTES) {
-            const message = `Bridge decode queue exceeded ${MAX_QUEUED_BRIDGE_BYTES} bytes; closing ${direction} session ${session.id}`;
+            const message = `Bridge decode queue exceeded ${MAX_QUEUED_BRIDGE_BYTES} bytes; closing ${direction} session`;
             this.log.warn(message);
             const socket = direction === 'unit_to_cloud' ? session.unitSocket : session.upstreamSocket;
             socket?.destroy(new Error(message));
@@ -853,6 +894,29 @@ class Heiko extends utils.Adapter {
                     : sequence;
             if (frameOffset >= 0) {
                 frameSearchOffset = frameOffset + frame.raw.length;
+            }
+            if (session.closed || this.unloading) {
+                return;
+            }
+            if (frame.wireFormat !== direction) {
+                await this.recordInvalidValue('Unexpected W600 frame direction');
+                continue;
+            }
+            if (direction === 'unit_to_cloud' && frame.crcOk) {
+                if (session.frameContext && !sameFrameContext(session.frameContext, frame)) {
+                    await this.recordInvalidValue('W600 identity changed during an active connection');
+                    this.closeSession(session);
+                    return;
+                }
+                if (
+                    (frame.command === 1 && !decodeRealtimePayload(frame.payload)) ||
+                    (frame.command === 2 && !decodeSettingsPayload(frame.payload))
+                ) {
+                    session.verifiedUntil = 0;
+                    await this.updateCloudWriteReadiness();
+                    await this.recordInvalidValue('Unexpected W600 telemetry length');
+                    continue;
+                }
             }
             await this.handleDecodedFrame(frame, direction, session, frameSequence);
             if (
@@ -941,13 +1005,19 @@ class Heiko extends utils.Adapter {
 
         if (direction === 'unit_to_cloud') {
             if (session) {
-                const hasFrameContext = session.frameContext !== null;
+                if (session.closed || this.unloading) {
+                    return;
+                }
+                const wasVerified = !!this.verifiedControlContext(session);
                 session.frameContext = {
                     target: frame.target,
                     mn: frame.mn,
                     identifier: frame.identifier,
                 };
-                if (!hasFrameContext) {
+                if (frame.command === 1 || frame.command === 2) {
+                    session.verifiedUntil = Date.now() + TELEMETRY_TTL_MS.realtime;
+                }
+                if (!wasVerified) {
                     await this.updateCloudWriteReadiness();
                 }
             }
@@ -962,6 +1032,10 @@ class Heiko extends utils.Adapter {
         }
 
         if (frame.command === 0x01 && direction === 'unit_to_cloud') {
+            if (!session || this.unloading || session.closed) {
+                return;
+            }
+            this.renewTelemetry('realtime', session);
             await this.setStateChangedAsync('meta.last_seen', now, true);
             await this.setStateChangedAsync(
                 'diagnostics.cmd01PrefixHex',
@@ -976,6 +1050,10 @@ class Heiko extends utils.Adapter {
         }
 
         if (frame.command === 0x02 && direction === 'unit_to_cloud') {
+            if (!session || this.unloading || session.closed) {
+                return;
+            }
+            this.renewTelemetry('settings', session);
             await this.setStateChangedAsync('meta.last_setparams', now, true);
             const values = decodeSettingsPayload(frame.payload);
             if (values) {
@@ -998,6 +1076,66 @@ class Heiko extends utils.Adapter {
                 await this.recordCloudCmd05(frame, rawHex, now);
             }
         }
+    }
+
+    private renewTelemetry(kind: keyof typeof TELEMETRY_TTL_MS, source: BridgeSession): void {
+        const previous = this.telemetry.get(kind);
+        if (previous) {
+            this.clearTimeout(previous.timer);
+        }
+        const timer = this.setTimeout(() => {
+            this.trackControlTask(this.invalidateTelemetry(kind));
+        }, TELEMETRY_TTL_MS[kind]);
+        this.telemetry.set(kind, { source, timer });
+        if (this.readinessTimer) {
+            this.clearTimeout(this.readinessTimer);
+        }
+        this.readinessTimer = this.setTimeout(() => {
+            this.trackControlTask(this.updateCloudWriteReadiness());
+        }, TELEMETRY_TTL_MS.realtime);
+    }
+
+    private async invalidateTelemetry(kind: keyof typeof TELEMETRY_TTL_MS): Promise<void> {
+        const previous = this.telemetry.get(kind);
+        if (previous) {
+            this.clearTimeout(previous.timer);
+            this.telemetry.delete(kind);
+        }
+        const ids = new Set<string>();
+        if (kind === 'settings') {
+            this.latestSettings = {};
+            ids.add('settings.rawJson');
+            ids.add('status.heatingCurveActive');
+            SETTINGS_FIELDS.forEach((field) => ids.add(`settings.${field.semanticId}`));
+            PARAMETER_DEFINITIONS.forEach((field) => ids.add(field.stateId));
+            if (!this.cloudSnapshot) {
+                WRITABLE_CLOUD_CONTROL_IDS.forEach((id) => ids.add(id));
+            }
+        } else {
+            ids.add('realtime.json');
+            ids.add('realtime.rawJson');
+            REALTIME_SEMANTIC_FIELDS.forEach((field) => ids.add(`realtime.${field.semanticId}`));
+        }
+        const states = await this.getStatesAsync('*');
+        if (this.telemetry.has(kind)) {
+            return;
+        }
+        const updates: Promise<unknown>[] = [];
+        for (const [fullId, state] of Object.entries(states)) {
+            const id = fullId.slice(this.namespace.length + 1);
+            const status = kind === 'realtime' && id.startsWith('status.') && id !== 'status.heatingCurveActive';
+            if ((status || ids.has(id)) && state && state.val !== null) {
+                if (this.unloading) {
+                    // Preserve history on stop without acknowledging an unconfirmed command.
+                    if (state.ack) {
+                        updates.push(this.setStateAsync(id, { val: state.val, ack: true, q: 0x40 }));
+                    }
+                } else {
+                    updates.push(this.setStateAsync(id, { val: null, ack: true }));
+                }
+            }
+        }
+        await Promise.all(updates);
     }
 
     private async applyRealtimeObject(values: Record<string, number | null>): Promise<void> {
@@ -1078,6 +1216,7 @@ class Heiko extends utils.Adapter {
         for (const field of SETTINGS_FIELDS) {
             const value = values[field.rawId] ?? null;
             if (value === null) {
+                await this.setStateChangedAsync(`settings.${field.semanticId}`, null, true);
                 continue;
             }
             if (field.type === 'boolean') {
@@ -1092,27 +1231,19 @@ class Heiko extends utils.Adapter {
         const heatingCurveActive = values.setting_023;
         const heatingTarget = values.setting_037;
         const hotWaterTarget = values.setting_054;
-        if (systemEnabled !== null && systemEnabled !== undefined) {
-            await this.setStateChangedAsync('control.power', systemEnabled !== 0, true);
-        }
-        if (selectedMode !== null && selectedMode !== undefined) {
-            const controlMode = DEVICE_TO_CONTROL_MODE[selectedMode];
-            if (controlMode !== undefined) {
-                await this.setNumericTelemetryState('control.mode', controlMode);
-            }
-        }
-        if (coolingTarget !== null && coolingTarget !== undefined) {
-            await this.setNumericTelemetryState('control.coolingSetpoint', coolingTarget);
-        }
-        if (heatingCurveActive !== null && heatingCurveActive !== undefined) {
-            await this.setStateChangedAsync('status.heatingCurveActive', heatingCurveActive !== 0, true);
-        }
-        if (heatingTarget !== null && heatingTarget !== undefined) {
-            await this.setNumericTelemetryState('control.heatingSetpoint', heatingTarget);
-        }
-        if (hotWaterTarget !== null && hotWaterTarget !== undefined) {
-            await this.setNumericTelemetryState('control.hotWaterSetpoint', hotWaterTarget);
-        }
+        await this.setStateChangedAsync('control.power', systemEnabled === null ? null : systemEnabled !== 0, true);
+        await this.setNumericTelemetryState(
+            'control.mode',
+            selectedMode === null ? null : (DEVICE_TO_CONTROL_MODE[selectedMode] ?? null),
+        );
+        await this.setNumericTelemetryState('control.coolingSetpoint', coolingTarget);
+        await this.setStateChangedAsync(
+            'status.heatingCurveActive',
+            heatingCurveActive === null ? null : heatingCurveActive !== 0,
+            true,
+        );
+        await this.setNumericTelemetryState('control.heatingSetpoint', heatingTarget);
+        await this.setNumericTelemetryState('control.hotWaterSetpoint', hotWaterTarget);
         for (const definition of PARAMETER_DEFINITIONS) {
             const rawId = `setting_${definition.settingIndex.toString().padStart(3, '0')}`;
             await this.setStateChangedAsync(definition.stateId, parameterStateValue(definition, values[rawId]), true);
@@ -1396,7 +1527,7 @@ class Heiko extends utils.Adapter {
             await this.rejectDirectWrite(request.localId, 'No active W600 connection for direct control');
             return;
         }
-        const context = this.resolveCommandFrameContext(session);
+        const context = this.verifiedControlContext(session);
         if (!context) {
             await this.rejectDirectWrite(request.localId, 'No verified W600 frame context is available');
             return;
@@ -1457,6 +1588,9 @@ class Heiko extends utils.Adapter {
             if (this.unloading || session.closed || this.uniqueSession() !== session || !unitSocket.writable) {
                 throw new Error('The W600 connection changed before the direct command could be sent');
             }
+            if (!sameFrameContext(this.verifiedControlContext(session), context)) {
+                throw new Error('W600 device context changed before writing');
+            }
             const confirmationHandle = this.waitForDirectWriteConfirmation(
                 request.localId,
                 request.parameterIndex,
@@ -1469,7 +1603,7 @@ class Heiko extends utils.Adapter {
             confirmation = confirmationHandle.promise;
             void confirmation.catch(() => undefined);
             unitSocket.write(frame);
-            currentPending.requestSettingsTimer = setTimeout(
+            currentPending.requestSettingsTimer = this.setTimeout(
                 () => this.requestSettingsForDirectWrite(currentPending),
                 750,
             );
@@ -1534,7 +1668,7 @@ class Heiko extends utils.Adapter {
     ): { pending: PendingDirectWrite; promise: Promise<void> } {
         let pending: PendingDirectWrite;
         const promise = new Promise<void>((resolve, reject) => {
-            const timeout = setTimeout(() => {
+            const timeout = this.setTimeout(() => {
                 if (this.pendingDirectWrite === pending) {
                     this.pendingDirectWrite = null;
                 }
@@ -1562,9 +1696,9 @@ class Heiko extends utils.Adapter {
         if (this.pendingDirectWrite !== pending) {
             return;
         }
-        clearTimeout(pending.timeout);
+        this.clearTimeout(pending.timeout);
         if (pending.requestSettingsTimer) {
-            clearTimeout(pending.requestSettingsTimer);
+            this.clearTimeout(pending.requestSettingsTimer);
             pending.requestSettingsTimer = null;
         }
         this.pendingDirectWrite = null;
@@ -1590,9 +1724,9 @@ class Heiko extends utils.Adapter {
         if (actual === null || actual === undefined || Math.abs(actual - pending.expectedValue) > 0.001) {
             return;
         }
-        clearTimeout(pending.timeout);
+        this.clearTimeout(pending.timeout);
         if (pending.requestSettingsTimer) {
-            clearTimeout(pending.requestSettingsTimer);
+            this.clearTimeout(pending.requestSettingsTimer);
             pending.requestSettingsTimer = null;
         }
         this.pendingDirectWrite = null;
@@ -1648,18 +1782,7 @@ class Heiko extends utils.Adapter {
         }
 
         const rawId = `setting_${parameterIndex.toString().padStart(3, '0')}`;
-        let rawValue = this.latestSettings[rawId];
-        if (rawValue === undefined) {
-            const rawJson = await this.getStateAsync('settings.rawJson');
-            if (typeof rawJson?.val === 'string') {
-                try {
-                    rawValue = (JSON.parse(rawJson.val) as Record<string, number | null>)[rawId];
-                } catch {
-                    rawValue = null;
-                }
-            }
-        }
-
+        const rawValue = this.latestSettings[rawId];
         const value = definition
             ? parameterStateValue(definition, rawValue)
             : localId === 'control.mode' && typeof rawValue === 'number'
@@ -1689,19 +1812,23 @@ class Heiko extends utils.Adapter {
             tenant: this.config.cloudTenant || undefined,
             username: this.config.cloudUsername || '',
             password: this.config.cloudPassword || '',
+            schedule: (callback, ms) => {
+                const timer = this.setTimeout(callback, ms);
+                return () => this.clearTimeout(timer);
+            },
         });
         this.trackControlTask(this.syncCloudControl());
 
         const configuredInterval = Number(this.config.cloudSyncIntervalSec) || 60;
         const intervalSeconds = Math.min(3_600, Math.max(15, configuredInterval));
-        this.cloudSyncTimer = setInterval(() => {
+        this.cloudSyncTimer = this.setInterval(() => {
             this.trackControlTask(this.syncCloudControl());
         }, intervalSeconds * 1_000);
     }
 
     private stopCloudControl(): void {
         if (this.cloudSyncTimer) {
-            clearInterval(this.cloudSyncTimer);
+            this.clearInterval(this.cloudSyncTimer);
             this.cloudSyncTimer = null;
         }
         this.cloudClient?.clearSession();
@@ -1726,11 +1853,10 @@ class Heiko extends utils.Adapter {
         }
 
         this.cloudSyncInProgress = true;
-        if (!(await this.setCloudStateChangedAsync('control.status', 'synchronizing'))) {
-            this.cloudSyncInProgress = false;
-            return;
-        }
         try {
+            if (!(await this.setCloudStateChangedAsync('control.status', 'synchronizing'))) {
+                return;
+            }
             const selector = this.resolveCloudDeviceSelector();
             if (!(await this.setCloudStateChangedAsync('control.deviceSelector', selector))) {
                 return;
@@ -1962,6 +2088,12 @@ class Heiko extends utils.Adapter {
         }
 
         try {
+            if (
+                this.cloudSnapshot !== snapshot ||
+                (this.config.bridgeEnabled !== false && !this.hasConnectedUpstream())
+            ) {
+                throw new Error('Cloud control context changed before writing');
+            }
             await client.sendControlAndWait(snapshot.deviceId, binding.itemId, commandValue);
             if (this.unloading || this.cloudClient !== client) {
                 return;
@@ -2056,12 +2188,15 @@ class Heiko extends utils.Adapter {
             return `${numeric}`;
         }
 
-        if (binding.min !== undefined && numeric < binding.min) {
+        if (binding.min === undefined || binding.max === undefined || binding.min > binding.max) {
+            throw new Error('No verified MyHeatPump setpoint range is available');
+        }
+        if (numeric < binding.min) {
             throw new Error(
                 `${labels.en} must be at least ${binding.min}${binding.unit ? ` ${binding.unit}` : ''} / ${labels.de} muss mindestens ${binding.min}${binding.unit ? ` ${binding.unit}` : ''} betragen`,
             );
         }
-        if (binding.max !== undefined && numeric > binding.max) {
+        if (numeric > binding.max) {
             throw new Error(
                 `${labels.en} must be at most ${binding.max}${binding.unit ? ` ${binding.unit}` : ''} / ${labels.de} darf höchstens ${binding.max}${binding.unit ? ` ${binding.unit}` : ''} betragen`,
             );
@@ -2130,7 +2265,7 @@ class Heiko extends utils.Adapter {
         const directReady = Boolean(
             this.config.directWritesEnabled === true &&
             session?.unitSocket.writable &&
-            this.resolveCommandFrameContext(session),
+            this.verifiedControlContext(session),
         );
         await Promise.all([
             this.setStateAsync('control.writeReady', { val: cloudReady || directReady, ack: true }),
@@ -2157,8 +2292,12 @@ class Heiko extends utils.Adapter {
     }
 
     private async clearCloudControlValues(): Promise<void> {
-        if (!(await this.setCloudStateChangedAsync('control.hotWaterSetpoint', null))) {
-            return;
+        await this.setCloudStateChangedAsync('control.deviceOnline', null);
+        for (const id of WRITABLE_CLOUD_CONTROL_IDS) {
+            if (this.unloading) {
+                return;
+            }
+            await this.restoreDirectWriteState(id);
         }
         await this.setCloudStateChangedAsync(
             'control.modeOptions',
@@ -2336,14 +2475,14 @@ class Heiko extends utils.Adapter {
     }
 
     private async handleRawHexCommand(): Promise<void> {
-        if (!this.config.allowRawHexControl) {
+        if (this.config.allowRawHexControl !== true || this.config.controlEnabled === false) {
             await this.setCommandError('Raw hex control is disabled in adapter settings');
             return;
         }
 
         const rawState = await this.getStateAsync('command.rawHex');
         const rawHex = `${rawState?.val ?? ''}`.replace(/\s+/g, '').toLowerCase();
-        if (!/^(?:[0-9a-f]{2})+$/.test(rawHex)) {
+        if (rawHex.length !== 32 || !/^[0-9a-f]+$/.test(rawHex)) {
             await this.setCommandError('Raw hex payload must contain complete hex bytes');
             return;
         }
@@ -2358,6 +2497,13 @@ class Heiko extends utils.Adapter {
         }
 
         const raw = Buffer.from(rawHex, 'hex');
+        if (!isSafeRawRequest(raw)) {
+            await this.setCommandError('Raw commands require one valid CMD06 or CMD07 read request');
+            return;
+        }
+        if (this.unloading) {
+            return;
+        }
         session.unitSocket.write(raw);
         await this.setCommandSuccess('rawHex', this.config.retainRawFrames ? `hex ${rawHex}` : 'hex [suppressed]');
     }
@@ -2499,6 +2645,10 @@ class Heiko extends utils.Adapter {
         } catch (error) {
             await this.setCommandError(this.errorMessage(error));
         }
+    }
+
+    private verifiedControlContext(session: BridgeSession): FrameContext | null {
+        return !session.closed && session.verifiedUntil > Date.now() ? session.frameContext : null;
     }
 
     private resolveCommandFrameContext(session: BridgeSession | null = this.uniqueSession()): FrameContext | null {

@@ -8,6 +8,8 @@ import {
     decodeSetParameterPayload,
     extractFrames,
     formatMnNumber,
+    isSafeRawRequest,
+    sameFrameContext,
 } from './protocol';
 
 describe('heiko protocol', () => {
@@ -129,5 +131,37 @@ describe('heiko protocol', () => {
         const values = decodeSettingsPayload(payload);
         assert.equal(values?.setting_001, 212);
         assert.equal(values?.setting_002, null);
+    });
+
+    it('does not interpret unknown telemetry lengths or overflow a float32 write', () => {
+        for (const delta of [-1, 1, 4]) {
+            assert.equal(decodeRealtimePayload(Buffer.alloc(182 + delta)), null);
+            assert.equal(decodeSettingsPayload(Buffer.alloc(554 + delta)), null);
+        }
+        assert.throws(() => buildSetParameterPayload(3, Number.MAX_VALUE), RangeError);
+    });
+
+    it('allows only one intact read request via raw control', () => {
+        const a = { mn: Buffer.alloc(6), target: 1, identifier: 1 };
+        const read = buildFrame(a, 6);
+        assert.equal(isSafeRawRequest(read), true);
+        assert.equal(isSafeRawRequest(buildFrame(a, 7)), true);
+        assert.equal(isSafeRawRequest(buildFrame(a, 6, Buffer.alloc(1))), false);
+        assert.equal(isSafeRawRequest(buildFrame(a, 6, Buffer.alloc(0), 'unit_to_cloud')), false);
+        assert.equal(isSafeRawRequest(buildFrame(a, 5, buildSetParameterPayload(0, 1))), false);
+        assert.equal(isSafeRawRequest(Buffer.concat([read, read])), false);
+        assert.equal(isSafeRawRequest(Buffer.concat([read, Buffer.from([0xaa])])), false);
+        assert.equal(isSafeRawRequest(Buffer.concat([Buffer.alloc(1), read])), false);
+        read[3] ^= 1;
+        assert.equal(isSafeRawRequest(read), false);
+    });
+
+    it('binds confirmation to all parts of the device context', () => {
+        const a = { mn: Buffer.alloc(6), target: 1, identifier: 1 };
+        assert.equal(sameFrameContext(null, a), false);
+        assert.equal(sameFrameContext({ ...a, mn: Buffer.from(a.mn) }, a), true);
+        assert.equal(sameFrameContext({ ...a, mn: Buffer.alloc(6, 1) }, a), false);
+        assert.equal(sameFrameContext({ ...a, target: 0 }, a), false);
+        assert.equal(sameFrameContext({ ...a, identifier: 0 }, a), false);
     });
 });

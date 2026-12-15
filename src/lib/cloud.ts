@@ -2,6 +2,7 @@ export type MyHeatPumpRegion = 'EU' | 'NA' | 'CN';
 
 type JsonRecord = Record<string, unknown>;
 type FetchFunction = typeof fetch;
+type Schedule = (callback: () => void, ms: number) => () => void;
 
 export interface MyHeatPumpCloudOptions {
     region: MyHeatPumpRegion;
@@ -10,6 +11,7 @@ export interface MyHeatPumpCloudOptions {
     password: string;
     timeoutMs?: number;
     fetchImpl?: FetchFunction;
+    schedule?: Schedule;
 }
 
 export interface CloudDataItem extends JsonRecord {
@@ -119,6 +121,7 @@ export class MyHeatPumpCloudClient {
     private readonly password: string;
     private readonly timeoutMs: number;
     private readonly fetchImpl: FetchFunction;
+    private readonly schedule: Schedule;
     private token: string | null = null;
     private loginPromise: Promise<string> | null = null;
     private sessionController = new AbortController();
@@ -131,6 +134,13 @@ export class MyHeatPumpCloudClient {
         this.password = options.password;
         this.timeoutMs = options.timeoutMs ?? 15_000;
         this.fetchImpl = options.fetchImpl ?? fetch.bind(globalThis);
+        this.schedule =
+            options.schedule ??
+            ((callback, ms) => {
+                // Standalone client (e.g. unit tests) without an ioBroker lifecycle.
+                const timer = globalThis.setTimeout(callback, ms);
+                return () => globalThis.clearTimeout(timer);
+            });
     }
 
     public clearSession(): void {
@@ -202,7 +212,7 @@ export class MyHeatPumpCloudClient {
 
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
             if (pollIntervalMs > 0) {
-                await delay(pollIntervalMs, signal);
+                await delay(pollIntervalMs, signal, this.schedule);
             }
             throwIfAborted(signal);
             const result = await this.getControlResult(deviceId, sign, signal);
@@ -213,7 +223,7 @@ export class MyHeatPumpCloudClient {
             if (resultText === '0') {
                 return;
             }
-            throw new MyHeatPumpCloudError(`MyHeatPump rejected the control command with result ${resultText}`);
+            throw new MyHeatPumpCloudError('MyHeatPump rejected the control command');
         }
 
         throw new MyHeatPumpCloudError('MyHeatPump control command timed out');
@@ -354,6 +364,10 @@ export class MyHeatPumpCloudClient {
                         throw error;
                     }
                     this.token = null;
+                    // Reauthenticate on the next operation, never replay a device command.
+                    if (options.method === 'PUT') {
+                        throw error;
+                    }
                 }
             }
         }
@@ -375,10 +389,11 @@ export class MyHeatPumpCloudClient {
         const controller = new AbortController();
         const abortRequest = (): void => controller.abort();
         signal.addEventListener('abort', abortRequest, { once: true });
-        const timeout = setTimeout(abortRequest, this.timeoutMs);
+        const cancelTimeout = this.schedule(abortRequest, this.timeoutMs);
         try {
             const response = await this.fetchImpl(url, {
                 method,
+                redirect: 'error',
                 headers: {
                     Accept: 'application/json',
                     'Accept-Language': 'en',
@@ -398,11 +413,7 @@ export class MyHeatPumpCloudClient {
 
             const status = numberValue(payload.status);
             if (status !== 100) {
-                throw new MyHeatPumpCloudError(
-                    stringValue(payload.msg) ??
-                        `MyHeatPump request failed with status ${scalarString(payload.status) ?? 'unknown'}`,
-                    status,
-                );
+                throw new MyHeatPumpCloudError(`MyHeatPump request failed with status ${status ?? 'unknown'}`, status);
             }
             if (Object.prototype.hasOwnProperty.call(payload, 'data') && payload.data !== undefined) {
                 return payload.data as T;
@@ -418,9 +429,9 @@ export class MyHeatPumpCloudClient {
             if (error instanceof Error && error.name === 'AbortError') {
                 throw new MyHeatPumpCloudError(`MyHeatPump request timed out after ${this.timeoutMs} ms`);
             }
-            throw new MyHeatPumpCloudError(error instanceof Error ? error.message : safeStringify(error));
+            throw new MyHeatPumpCloudError('MyHeatPump transport or response error');
         } finally {
-            clearTimeout(timeout);
+            cancelTimeout();
             signal.removeEventListener('abort', abortRequest);
         }
     }
@@ -445,7 +456,7 @@ export function selectCloudDevice(devices: JsonRecord[], selector = ''): JsonRec
             ].some((candidate) => normalizeIdentifier(candidate) === normalizedSelector),
         );
         if (!selected) {
-            throw new MyHeatPumpCloudError(`No MyHeatPump device matches ${selector}`);
+            throw new MyHeatPumpCloudError('No MyHeatPump device matches the configured selector');
         }
         return selected;
     }
@@ -583,7 +594,7 @@ function createSetpointBinding(
 function createValueBinding(item: CloudDataItem): CloudValueBinding {
     const itemId = item.dataItemId ?? item.id;
     if (typeof itemId !== 'number' && typeof itemId !== 'string') {
-        throw new MyHeatPumpCloudError(`Data item ${item.dataItemName ?? '<unknown>'} has no ID`);
+        throw new MyHeatPumpCloudError('MyHeatPump data item has no ID');
     }
     return {
         dataItemName: item.dataItemName ?? '',
@@ -686,35 +697,22 @@ function compactRecord(value: JsonRecord): JsonRecord {
     );
 }
 
-function safeStringify(value: unknown): string {
-    if (typeof value === 'string') {
-        return value;
-    }
-    try {
-        return JSON.stringify(value) ?? Object.prototype.toString.call(value);
-    } catch {
-        return Object.prototype.toString.call(value);
-    }
-}
-
 function throwIfAborted(signal: AbortSignal): void {
     if (signal.aborted) {
         throw new MyHeatPumpCloudError('MyHeatPump cloud operation was cancelled');
     }
 }
 
-function delay(milliseconds: number, signal: AbortSignal): Promise<void> {
+function delay(milliseconds: number, signal: AbortSignal, schedule: Schedule): Promise<void> {
     throwIfAborted(signal);
     return new Promise((resolve, reject) => {
-        const timeout: { handle?: ReturnType<typeof setTimeout> } = {};
+        const timer: { cancel?: () => void } = {};
         const abortDelay = (): void => {
-            if (timeout.handle !== undefined) {
-                clearTimeout(timeout.handle);
-            }
+            timer.cancel?.();
             signal.removeEventListener('abort', abortDelay);
             reject(new MyHeatPumpCloudError('MyHeatPump cloud operation was cancelled'));
         };
-        timeout.handle = setTimeout(() => {
+        timer.cancel = schedule(() => {
             signal.removeEventListener('abort', abortDelay);
             resolve();
         }, milliseconds);

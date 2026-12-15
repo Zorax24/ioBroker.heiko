@@ -196,4 +196,37 @@ describe('MyHeatPump cloud client', () => {
         assert.equal(bindings.coolingSetpoint?.itemId, 4);
         assert.equal(bindings.hotWaterSetpoint?.itemId, 5);
     });
+
+    it('does not follow login redirects or expose server-provided error details', async () => {
+        let redirect: string | undefined;
+        const client = new MyHeatPumpCloudClient({
+            region: 'EU',
+            username: 'fixture-user',
+            password: 'fixture-password',
+            fetchImpl: (_input, init) => {
+                redirect = init?.redirect;
+                return Promise.resolve(jsonResponse({ status: 400, msg: 'sensitive fixture' }));
+            },
+        });
+        await assert.rejects(client.authenticate(), /request failed with status 400$/);
+        assert.equal(redirect, 'error');
+    });
+
+    it('never retries a control command after an authentication rejection', async () => {
+        let writes = 0;
+        const client = new MyHeatPumpCloudClient({
+            region: 'EU',
+            username: 'fixture-user',
+            password: 'fixture-password',
+            fetchImpl: (_input, init) => {
+                if (init?.method === 'PUT') {
+                    writes++;
+                    return Promise.resolve(jsonResponse({ status: 104 }));
+                }
+                return Promise.resolve(jsonResponse({ status: 100, data: 'fixture-token' }));
+            },
+        });
+        await assert.rejects(client.sendControlAndWait(1, 2, '0'), /status 104$/);
+        assert.equal(writes, 1);
+    });
 });

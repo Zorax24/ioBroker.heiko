@@ -176,7 +176,7 @@ export function buildSetParameterPayload(parameterIndex: number, value: number):
     if (!Number.isInteger(parameterIndex) || parameterIndex < 0 || parameterIndex > 0xffff) {
         throw new RangeError(`Invalid set-parameter index ${parameterIndex}`);
     }
-    if (!Number.isFinite(value)) {
+    if (!Number.isFinite(Math.fround(value))) {
         throw new RangeError(`Invalid set-parameter value ${value}`);
     }
     const payload = Buffer.alloc(6);
@@ -196,8 +196,26 @@ export function decodeSetParameterPayload(payload: Buffer): { parameterIndex: nu
     return { parameterIndex: payload.readUInt16LE(0), value };
 }
 
+export function isSafeRawRequest(raw: Buffer): boolean {
+    const { frames, remaining, discardedBytes } = extractFrames(raw);
+    const frame = frames[0];
+    return (
+        frames.length === 1 &&
+        !discardedBytes &&
+        !remaining.length &&
+        frame.crcOk &&
+        frame.wireFormat === 'cloud_to_unit' &&
+        (frame.command === 0x06 || frame.command === 0x07) &&
+        frame.payload.length === 0
+    );
+}
+
+export function sameFrameContext(a: FrameContext | null, b: FrameContext): boolean {
+    return !!a && a.mn.equals(b.mn) && a.target === b.target && a.identifier === b.identifier;
+}
+
 export function decodeRealtimePayload(payload: Buffer): Record<string, number | null> | null {
-    if (payload.length < REALTIME_FLOAT_START + REALTIME_FIELDS.length * 4) {
+    if (payload.length !== REALTIME_FLOAT_START + REALTIME_FIELDS.length * 4) {
         return null;
     }
 
@@ -210,7 +228,7 @@ export function decodeRealtimePayload(payload: Buffer): Record<string, number | 
 }
 
 export function decodeSettingsPayload(payload: Buffer): Record<string, number | null> | null {
-    if (payload.length < SETTINGS_FLOAT_START + SETTINGS_COUNT * 4) {
+    if (payload.length !== SETTINGS_FLOAT_START + SETTINGS_COUNT * 4) {
         return null;
     }
 
