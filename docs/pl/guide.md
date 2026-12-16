@@ -38,12 +38,8 @@ Praca na rzeczywistym sprzęcie została potwierdzona dla HEIKO THERMAL 12 z W60
 ## Instalacja i migracja
 
 - **Admin** – Gdy adapter pojawi się w wybranym repozytorium, wyszukaj **heiko** na liście adapterów. Zainstaluj go i sprawdź konfigurację przed zmianą adresu W600. Latest i Stable to osobne kanały.
-- **Aktualizacja** – Wersja 0.14.3 wymaga Node.js 22.22.2 lub nowszego. Ustawienia nasłuchiwania są przenoszone do `bind` i `port`. Po aktualizacji sprawdź adres, port, przekazywanie i zapis surowych ramek. W nowych instancjach obie opcje są wyłączone. Zachowaj kopię wcześniejszych ustawień.
+- **Aktualizacja** – Wersja 0.15.0 wymaga Node.js 22.22.2 lub nowszego. Ustawienia nasłuchiwania są przenoszone do `bind` i `port`. Po aktualizacji sprawdź adres, port, przekazywanie i zapis surowych ramek. W nowych instancjach obie opcje są wyłączone. Zachowaj kopię wcześniejszych ustawień.
 - **Usunięcie** – Przywróć poprzedni adres docelowy W600, zatrzymaj i usuń wybraną instancję w Admin. Jeżeli nie potrzebujesz innych instancji, odinstaluj adapter.
-
-### npm i instalacja ręczna
-
-Przed instalacją przez npm wykonaj kopię zapasową ioBroker. W narzędziu wdrożeniowym wybierz konkretną opublikowaną wersję [iobroker.heiko](https://www.npmjs.com/package/iobroker.heiko). Aby ręcznie przenieść pakiet, pobierz archiwum .tgz z [wydania](https://github.com/Zorax24/ioBroker.heiko/releases/latest), sprawdź sumę SHA-256 i wskaż lokalne archiwum jako źródło pakietu. Skonfiguruj instancję w Admin. Przy aktualizacji zachowaj dotychczasową instancję.
 
 ## Połączenie i konfiguracja
 
@@ -55,9 +51,7 @@ W600 działa jako klient TCP i łączy się z adapterem. Adapter nasłuchuje na 
 
 Każda instancja musi używać wolnego portu. Bezpośrednie sterowanie wymaga dokładnie jednego aktywnego połączenia W600, potwierdzonego kontekstu ramki i jawnego włączenia opcji zapisu bezpośredniego. Włączenie zapisu przez chmurę jest osobną opcją.
 
-Istniejące instancje z dotychczasowym katalogiem zachowują identyfikatory. Obie lokalne ścieżki zapisu temperatury chłodzenia dopuszczają pełne stopnie od 16 do 24 °C. Nowe instancje używają angielskich identyfikatorów, np. `confirmedSettings.circuit1.par023` dla zadanej temperatury chłodzenia. Dotychczasowe ścieżki `Einstellungen.*` pozostają bez zmian, również w wersji ASCII. Przy przenoszeniu skryptów sprawdź identyfikator w panelu Admin.
-
-Wybierz język polski w ioBroker Admin. Nazwy, opisy, grupy parametrów i konfiguracja będą po polsku. Techniczne identyfikatory pozostają niezmienione: `Einstellungen.HeizKühlkreis1.KühlSolltemperatur` wyświetla się jako **Zadana temperatura chłodzenia**. Etykiety wyboru zawierają niemiecki, angielski i polski. Adapter zapisuje komunikaty dziennika po angielsku. Stany błędów mogą zawierać tłumaczenia i komunikaty usług zewnętrznych.
+Przy pierwszym uruchomieniu HEIKO przenosi znane obiekty `Einstellungen.*` do `confirmedSettings.*` wraz z ustawieniami użytkownika. Potwierdzone wartości są oznaczone jako nieaktualne (jakość `0x40`) do czasu odczytu nowych danych. Oczekujące polecenia są odrzucane. Dane historyczne pozostają pod starymi identyfikatorami. Przed aktualizacją wykonaj kopię obiektów, stanów i konfiguracji. Wstrzymaj automatyzacje i dostosuj skrypty, aliasy oraz panele według [tabeli identyfikatorów](../en/migration.md). Przed ponownym włączeniem sprawdź dziennik pod kątem konfliktów. Przy powrocie do poprzedniej wersji przywróć odpowiednią kopię zapasową. Obie lokalne ścieżki zapisu temperatury chłodzenia dopuszczają pełne stopnie od 16 do 24 °C.
 
 ## Chmura producenta
 
@@ -71,7 +65,7 @@ Po utracie połączenia traktuj dane jako niedostępne. Pomiary CMD01 tracą wa�
 
 - `realtime`: dane bieżące. `realtime.Tuo` to temperatura zasilania, `realtime.Tui` temperatura powrotu, `realtime.Frequency` częstotliwość sprężarki.
 - `status.effectiveFlowSetpoint`: aktualny efektywny cel regulatora. Przy aktywnej krzywej grzewczej nie należy mylić go ze stałym celem `control.heatingSetpoint`.
-- `confirmedSettings` / `Einstellungen`: potwierdzony katalog ustawień. Parametry serwisowe i ochronne nie są zwykłymi nastawami codziennego użytkowania; zmieniaj je tylko ze znajomością instalacji i instrukcji producenta.
+- `confirmedSettings`: potwierdzony katalog ustawień. Parametry serwisowe i ochronne nie są zwykłymi nastawami codziennego użytkowania; zmieniaj je tylko ze znajomością instalacji i instrukcji producenta.
 - `control.power`, `control.mode`, `control.heatingSetpoint`, `control.coolingSetpoint`, `control.hotWaterSetpoint`: codzienne sterowanie. Sprawdzaj `control.directWriteReady`, `control.lastResult` i `control.lastError`.
 
 Nie wysyłaj równoczesnych poleceń. Sukces bezpośredniego zapisu oznacza zgodny świeży odczyt CMD02 z tego samego połączenia, nie fizyczny start sprężarki. `status.compressorDemand` jest wskaźnikiem wywnioskowanym, nie niezależnie potwierdzonym bitem żądania sprężarki. `-99` oznacza brak dostępnej wartości, nie zero. Surowe dane nie mają automatycznie potwierdzonego znaczenia.

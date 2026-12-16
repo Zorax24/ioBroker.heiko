@@ -12,7 +12,7 @@ Lies Temperaturen, Verdichterfrequenz und Betriebszustand deiner [HEIKO](https:/
 
 ## Schnellstart
 
-1. **Installieren.** Sobald [heiko](https://www.npmjs.com/package/iobroker.heiko) im gewählten Repository gelistet ist, unter **Admin → Adapter** installieren. Eine Instanz anlegen und den Zugriff auf das eigene Netz beschränken.
+1. **Installieren.** Sobald **heiko** im gewählten Repository gelistet ist, unter **Admin → Adapter** installieren. Eine Instanz anlegen und den Zugriff auf das eigene Netz beschränken.
 2. **W600 verbinden.** Bisheriges Ziel für die Rückkehr zur alten Konfiguration sichern. Als TCP-Ziel die LAN-Adresse des ioBroker-Rechners eintragen. Der Standardport ist `8899`. Niemals `0.0.0.0` als Ziel verwenden oder den Port ins Internet freigeben.
 3. **Empfang prüfen.** Die Zeitstempel müssen sich aktualisieren und die Messwerte mit dem Regler übereinstimmen. Eine Verbindung allein belegt das noch nicht. `null` bedeutet, dass kein Wert verfügbar ist.
 
@@ -29,7 +29,7 @@ Lies Temperaturen, Verdichterfrequenz und Betriebszustand deiner [HEIKO](https:/
 
 Lies vor dem ersten Schreibzugriff die [Hinweise zur Steuerung](controls.md). Eine Änderung ist erst bestätigt, wenn der Regler den neuen Wert zurückmeldet.
 
-**Nächstes Update** · Bestehende IDs unter `Einstellungen.*` bleiben erhalten. Neuinstallationen verwenden künftig `confirmedSettings.*`. Diese Änderung ist im veröffentlichten Paket 0.14.3 noch nicht enthalten.
+**Update auf 0.15.0** · Sichere zuerst ioBroker. Stelle Skripte, Aliase und Visualisierungen mithilfe der [ID-Tabelle](../en/migration.md) von `Einstellungen.*` auf `confirmedSettings.*` um.
 
 ## Anleitungen und Hilfe
 

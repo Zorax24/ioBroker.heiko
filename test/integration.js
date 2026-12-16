@@ -13,8 +13,7 @@ const { executeCommand } = require('@iobroker/testing/build/lib/executeCommand')
 const {
     PARAMETER_DEFINITIONS,
     PARAMETER_SECTIONS,
-    parameterIdResolver,
-    portableId,
+    parameterId: freshId,
 } = require('../build/lib/parameter-catalog.js');
 const { polishText, polishStates } = require('../build/lib/polish.js');
 const {
@@ -30,7 +29,6 @@ const {
     reserveLoopbackPort,
 } = require('./helpers/offline-w600.cjs');
 
-const freshId = parameterIdResolver([]);
 const adapterRoot = path.resolve(__dirname, '..');
 const qaDirectory = path.resolve(process.env.HEIKO_QA_DIR || path.join(os.tmpdir(), 'heiko-offline-qa'));
 const networkGuard = path.join(__dirname, 'helpers', 'loopback-only.cjs').replace(/\\/g, '/');
@@ -393,6 +391,12 @@ tests.integration(adapterRoot, {
                         upstreamEnabled: false,
                     },
                 });
+                await harness.objects.setObjectAsync(fullId('Einstellungen.HeizKühlkreis1.KühlSolltemperatur'), {
+                    type: 'state',
+                    common: { name: 'Custom cooling target', type: 'number', role: 'level', read: true, write: true, custom: { 'sql.0': { enabled: true } } },
+                    native: {},
+                });
+                await harness.states.setStateAsync(fullId('Einstellungen.HeizKühlkreis1.KühlSolltemperatur'), {val: 20, ack: true});
                 await harness.objects.setObjectAsync(fullId('Einstellungen.AnzahlBestätigteParameter'), {
                     type: 'state',
                     common: { name: 'Legacy', type: 'number', role: 'value', read: true, write: false },
@@ -412,12 +416,16 @@ tests.integration(adapterRoot, {
                 const { native } = await harness.objects.getObjectAsync('system.adapter.heiko.0');
                 assert.equal(native.bind, '127.0.0.1');
                 assert.equal(native.port, 19191);
-                assert.ok(
-                    await harness.objects.getObjectAsync(fullId('Einstellungen.HeizKühlkreis1.KühlSolltemperatur')),
-                );
-                assert.equal(await harness.objects.getObjectAsync(fullId('confirmedSettings')), null);
+                assert.equal(await harness.objects.getObjectAsync(fullId('Einstellungen.HeizKühlkreis1.KühlSolltemperatur')), null);
+                assert.equal(await harness.objects.getObjectAsync(fullId('Einstellungen.AnzahlBestätigteParameter')), null);
+                const target = 'confirmedSettings.circuit1.par023';
+                const migrated = await harness.objects.getObjectAsync(fullId(target));
+                assert.equal(migrated.common.name, 'Custom cooling target');
+                assert.deepEqual(migrated.common.custom, { 'sql.0': { enabled: true } });
+                assert.equal(await getValue(harness, target), 20);
+                assert.equal((await getState(harness, target)).q, 0x40);
                 for (const field of PARAMETER_DEFINITIONS) {
-                    const object = await harness.objects.getObjectAsync(fullId(field.stateId));
+                    const object = await harness.objects.getObjectAsync(fullId(freshId(field.stateId)));
                     assert.equal(object?.native.parameterIndex, field.settingIndex, field.stateId);
                     assert.equal(object?.common.write, field.writable, field.stateId);
                 }
@@ -454,6 +462,7 @@ tests.integration(adapterRoot, {
         suite('offline upgrade with configured history', (getHarness) => {
             let harness;
             const oldId = 'Einstellungen.HeizKuehlkreis1.KuehlSolltemperatur';
+            const newId = 'confirmedSettings.circuit1.par023';
             const history = { 'history.0': { enabled: true } };
             const influx = { 'influxdb.0': { enabled: true } };
             before(async () => {
@@ -466,7 +475,7 @@ tests.integration(adapterRoot, {
                         port: await reserveLoopbackPort(),
                     },
                 });
-                for (const id of ['parameters', 'parameters.circuit1', 'faults']) {
+                for (const id of ['parameters', 'parameters.circuit1', 'faults', 'Einstellungen', 'Einstellungen.HeizKuehlkreis1']) {
                     await harness.objects.setObjectAsync(fullId(id), {
                         type: 'channel',
                         common: { name: id },
@@ -477,7 +486,8 @@ tests.integration(adapterRoot, {
                     [oldId, history],
                     ['parameters.circuit1.par023', influx],
                     ['parameters.quickSettings.par001', undefined],
-                    ['Einstellungen.Schnelleinstellungen.EinAus', undefined],
+                    ['Einstellungen.Schnelleinstellungen.EinAus', influx],
+                    ['Einstellungen.HeizKuehlkreis1.HeizkurveAktivieren', history],
                     ['settings.setting_001', history],
                     ['faults.obsolete', undefined],
                     ['info.mqttConnected', history],
@@ -490,8 +500,8 @@ tests.integration(adapterRoot, {
                 }
                 await harness.states.setStateAsync(fullId('parameters.quickSettings.par001'), { val: true, ack: true });
                 await harness.states.setStateAsync(fullId('Einstellungen.Schnelleinstellungen.EinAus'), {
-                    val: null,
-                    ack: true,
+                    val: true,
+                    ack: false,
                 });
                 await harness.states.setStateAsync(fullId(oldId), { val: 21, ack: true });
                 await harness.states.setStateAsync(fullId('settings.setting_001'), { val: 17, ack: true });
@@ -502,35 +512,71 @@ tests.integration(adapterRoot, {
                 if (harness?.isAdapterRunning()) await harness.stopAdapter();
             });
 
-            it('keeps ASCII paths and custom settings including a child with no current value', async () => {
+            it('migrates ASCII paths and history, ignores pending writes and keeps missing readings unavailable', async () => {
                 const object = (id) => harness.objects.getObjectAsync(fullId(id));
-                for (const id of [oldId, 'settings.setting_001', 'info.mqttConnected']) {
+                for (const id of [newId, 'confirmedSettings.circuit1.par024', 'settings.setting_001', 'info.mqttConnected']) {
                     assert.deepEqual((await object(id)).common.custom, history, id);
                 }
                 assert.equal(await getValue(harness, 'settings.setting_001'), 17);
                 assert.ok(await object('parameters'));
                 assert.deepEqual((await object('parameters.circuit1.par023')).common.custom, influx);
-                assert.equal(await object('confirmedSettings'), null);
+                assert.equal(await object('Einstellungen'), null);
+                assert.equal(await object('Einstellungen.HeizKuehlkreis1'), null);
+                assert.equal(await object(oldId), null);
+                assert.equal(await object('Einstellungen.Schnelleinstellungen.EinAus'), null);
+                assert.deepEqual((await object('confirmedSettings.quickSettings.par001')).common.custom, influx);
                 assert.equal(await object('Einstellungen.HeizKühlkreis1.KühlSolltemperatur'), null);
                 assert.equal(await object('faults.obsolete'), null);
                 assert.equal(await object('faults'), null);
-                assert.equal((await object(oldId)).common.write, true);
-                // The old reading expires on startup. Only a fresh frame may restore it.
-                assert.equal(await getValue(harness, oldId), null);
-                assert.equal((await getState(harness, oldId)).ack, true);
-                assert.equal(await getValue(harness, 'Einstellungen.Schnelleinstellungen.EinAus'), null);
+                assert.equal((await object(newId)).common.write, true);
+                const migrated = await getState(harness, newId);
+                assert.equal(migrated.val, 21);
+                assert.equal(migrated.ack, true);
+                assert.equal(migrated.q, 0x40);
+                assert.equal(await getValue(harness, 'confirmedSettings.quickSettings.par001'), null);
+                assert.equal(await getValue(harness, 'confirmedSettings.circuit1.par024'), null);
                 for (const field of PARAMETER_DEFINITIONS) {
-                    const state = await object(portableId(field.stateId));
+                    const state = await object(freshId(field.stateId));
                     assert.equal(state?.native.parameterIndex, field.settingIndex, field.stateId);
                     assert.equal(state?.common.write, field.writable, field.stateId);
                 }
                 const peer = await connectLoopback(await getValue(harness, 'bridge.listenPort'));
                 try {
                     peer.socket.write(makeSettingsFrame({ mn: TEST_MN_A, values: { 22: 19 } }));
-                    await waitForState(harness, oldId, (value, state) => value === 19 && state.ack);
-                    assert.deepEqual((await object(oldId)).common.custom, history);
+                    await waitForState(harness, newId, (value, state) => value === 19 && state.ack && state.q === 0);
+                    assert.deepEqual((await object(newId)).common.custom, history);
                 } finally {
                     peer.socket.destroy();
+                }
+            });
+
+            it('does not recreate German paths or replay the migrated value after restart', async () => {
+                await harness.stopAdapter();
+                // The harness has no host process to clear the alive flag after the child exits.
+                assert.equal(harness.isAdapterRunning(), false);
+                await harness.states.setStateAsync('system.adapter.heiko.0.alive', {val: false, ack: true});
+                // Each testing harness can launch its own adapter process only once.
+                const started = Date.now();
+                const child = spawn(process.execPath, ['build/main.js', '--console'], {
+                    cwd: harness.testAdapterDir,
+                    env: { ...process.env, NODE_OPTIONS: `--require "${networkGuard}"` },
+                    windowsHide: true,
+                    stdio: 'ignore',
+                });
+                const closed = new Promise((resolve) => child.once('close', resolve));
+                try {
+                    await Promise.race([
+                        waitForState(harness, 'info.bridgeListening', (v, state) => v && state.ts >= started, 60_000),
+                        closed.then((code) => { throw new Error(`Restart exited early with code ${code}`); }),
+                    ]);
+                    const target = await harness.objects.getObjectAsync(fullId(newId));
+                    assert.deepEqual(target.common.custom, history);
+                    assert.equal(target.common.name, oldId);
+                    assert.equal(await harness.objects.getObjectAsync(fullId(oldId)), null);
+                    assert.equal(await getValue(harness, newId), null);
+                } finally {
+                    if (child.exitCode === null) child.kill();
+                    await closed;
                 }
             });
         });
@@ -600,8 +646,8 @@ tests.integration(adapterRoot, {
                 });
                 const dump = Object.fromEntries(
                     objects.rows.map(({ value }) => {
-                        const { _id, type, common, native } = value;
-                        return [_id, { _id, type, common, native }];
+                        const { _id, type, common, native, ts } = value;
+                        return [_id, { _id, type, common, native, ts }];
                     }),
                 );
                 assert.ok(dump['heiko.0.realtime.Tuo']);

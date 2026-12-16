@@ -47,12 +47,8 @@ Der Adapter wird an einer HEIKO THERMAL 12 dauerhaft produktiv eingesetzt, einsc
 ### Installation und Migration
 
 - **Admin** – Sobald der Adapter im gewählten Repository gelistet ist, unter Adapter nach **heiko** suchen und installieren. Die Instanz prüfen, bevor das W600 umgestellt wird. Latest und Stable sind getrennte Kanäle.
-- **Update** – Vor 0.14.3 mindestens Node.js 22.22.2 installieren. Der Adapter übernimmt die Listener-Einstellungen in `bind` und `port`. Nach dem Update Adresse, Port, Weiterleitung und Rohdatenspeicherung prüfen. Bei neuen Instanzen sind beide Optionen aus. Alte Konfiguration für eine Rückkehr sichern.
+- **Update** – Vor 0.15.0 mindestens Node.js 22.22.2 installieren. Der Adapter übernimmt die Listener-Einstellungen in `bind` und `port`. Nach dem Update Adresse, Port, Weiterleitung und Rohdatenspeicherung prüfen. Bei neuen Instanzen sind beide Optionen aus. Alte Konfiguration für eine Rückkehr sichern.
 - **Entfernen** – Zuerst den ursprünglichen W600-Zielserver wiederherstellen. In Admin die gewünschte Instanz stoppen und löschen. Wenn keine Instanzen mehr benötigt werden, unter Adapter deinstallieren.
-
-### npm und manuelle Installation
-
-Für eine über npm verwaltete Installation zuerst ioBroker sichern. Im Installationswerkzeug die gewünschte veröffentlichte Version von [iobroker.heiko](https://www.npmjs.com/package/iobroker.heiko) auswählen. Für die manuelle Übertragung das passende .tgz aus dem [Release](https://github.com/Zorax24/ioBroker.heiko/releases/latest) herunterladen, die SHA-256-Prüfsumme vergleichen und das lokale Archiv als Paketquelle angeben. Die Instanz in Admin einrichten. Bei Updates die bestehende Instanz behalten.
 
 ## Wärmepumpe verbinden
 
@@ -106,7 +102,7 @@ Bei aktiver Heizkurve zeigt `status.effectiveFlowSetpoint` den wirksamen Vorlauf
 - `status.*`: Betriebsart/Aktivität, gemeldete Verdichter-/Lüfter-/Pumpenstates, Durchflusswächter, Abtauung und effektiver Vorlauf-Sollwert.
 - `realtime.*`: zugeordnete Messwerte und `realtime.rawJson` für CMD01-Werte.
 - `settings.*`: kompakte bestätigte CMD02-Werte; `settings.rawJson` enthält Wire-Werte.
-- `confirmedSettings.*` / `Einstellungen.*`: 128 benannte Formularfelder des Einstellungsbereichs, die CMD02 zugeordnet sind; 125 sind gemäß Kataloggrenzen schreibbar, wenn Schreibzugriffe ausdrücklich aktiviert wurden.
+- `confirmedSettings.*`: 128 benannte Formularfelder des Einstellungsbereichs, die CMD02 zugeordnet sind; 125 sind gemäß Kataloggrenzen schreibbar, wenn Schreibzugriffe ausdrücklich aktiviert wurden.
 - `bridge.*`, `meta.*`, `frames.*`, `diagnostics.*`: Verbindung, Aktualität, Frames und Protokolldiagnose.
 - `control.*`, `writes.*`, `command.*`: Steuerbereitschaft/-ergebnisse, Schreibprotokolle und Protokollbefehle.
 
@@ -122,9 +118,7 @@ Nutze in Skripten und Visualisierungen State-IDs statt Anzeigebezeichnungen. Die
 
 Namen, Beschreibungen und Parametergruppen sind auf Deutsch, Englisch und Polnisch hinterlegt. Die ioBroker-Admin-Sprache bestimmt die Anzeigenamen. Auf Polnisch erscheinen beispielsweise **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** und **Zadana temperatura zasilania bez krzywej grzewczej**. Auswahltexte enthalten, wo zutreffend, alle drei Sprachen. Der Adapter protokolliert auf Englisch. Fehlerzustände können Übersetzungen sowie Meldungen des Herstellers oder Betriebssystems enthalten.
 
-Bestehende Instanzen mit dem bisherigen Parameterkatalog behalten ihre IDs. Für beide lokalen Schreibwege des Kühl-Sollwerts gelten 16–24 °C in ganzen Grad. Neue Instanzen verwenden englische Pfade wie `confirmedSettings.circuit1.par023` für den Kühl-Sollwert. Bestehende Pfade unter `Einstellungen.*` bleiben auch in der ASCII-Variante erhalten. Prüfe beim Übertragen von Skripten die ID im Admin.
-
-Bestehende technische Objekt-IDs werden nicht übersetzt. Beispielsweise erscheint `Einstellungen.HeizKühlkreis1.KühlSolltemperatur` auf Englisch als **Cooling setpoint**, behält aber seine ID, damit Skripte, Aliase, Historien und Dashboards weiter funktionieren. Nutze beim Durchsehen der Objekte die Anzeigenamen-Spalte im Admin.
+Beim ersten Start verschiebt HEIKO bekannte `Einstellungen.*`-Objekte nach `confirmedSettings.*` und übernimmt ihre benutzerdefinierten Einstellungen. Bestätigte Parameterwerte gelten bis zur nächsten Rückmeldung als veraltet (Qualität `0x40`). Offene Schreibbefehle werden verworfen. Alte Messreihen bleiben unter der bisherigen ID. Sichere vor dem Update Objekte, Zustände und Konfiguration. Pausiere Automationen und passe Skripte, Aliase und Visualisierungen anhand der [ID-Tabelle](../en/migration.md) an. Prüfe vor dem Wiedereinschalten die Protokolle auf Konflikte. Stelle bei einer Rückkehr zur alten Version die zugehörige Sicherung wieder her. Beide lokalen Schreibwege für die Kühltemperatur erlauben 16–24 °C in ganzen Grad.
 
 Vor Update oder Entfernung ioBroker sichern und die Instanzkonfiguration dokumentieren. Für einen Rollback das vorherige Adapterpaket aufbewahren und nach der Wiederherstellung Verbindung und Telemetrieaktualität prüfen. Das Update von `0.12.3` auf `0.13.1` und die passive Abnahme stehen unter [Validierung](validation.md); Steuerungen wurden nicht ausgelöst und ein Rollback wurde nicht getestet. Vor Entfernung einer aktiven Bridge den früheren W600-Netzwerkpfad wiederherstellen, falls das Gerät von diesem Adapter abhing.
 

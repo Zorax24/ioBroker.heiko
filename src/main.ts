@@ -1,5 +1,6 @@
 import * as utils from '@iobroker/adapter-core';
 import * as net from 'node:net';
+import { isDeepStrictEqual } from 'node:util';
 import { DEFAULT_CLOUD_MODE_NAMES, MyHeatPumpCloudClient, readCloudControlValues } from './lib/cloud';
 import type { CloudControlSnapshot, CloudValueBinding, MyHeatPumpRegion } from './lib/cloud';
 import {
@@ -11,7 +12,8 @@ import {
 import {
     normalizeConfirmedParameterValue,
     PARAMETER_BY_SETTING_INDEX,
-    parameterIdResolver,
+    parameterId,
+    PARAMETER_MOVES,
     PARAMETER_DEFINITIONS,
     PARAMETER_SECTIONS,
     parameterStateValue,
@@ -321,7 +323,6 @@ function logError(error: unknown): string {
 }
 
 class Heiko extends utils.Adapter {
-    private parameterId = parameterIdResolver([]);
     private parameters = PARAMETER_DEFINITIONS;
     private parametersById = new Map<string, ConfirmedParameterDefinition>();
     private bridgeServer: net.Server | null = null;
@@ -397,11 +398,10 @@ class Heiko extends utils.Adapter {
             });
         }
         const objects = await this.getAdapterObjectsAsync();
-        this.parameterId = parameterIdResolver(Object.keys(objects).map((id) => id.slice(this.namespace.length + 1)));
         this.parameters = PARAMETER_DEFINITIONS.map((definition) => ({
             ...definition,
-            stateId: this.parameterId(definition.stateId),
-            sectionId: this.parameterId(definition.sectionId),
+            stateId: parameterId(definition.stateId),
+            sectionId: parameterId(definition.sectionId),
         }));
         this.parametersById = new Map(this.parameters.map((definition) => [definition.stateId, definition]));
         await this.ensureObjects();
@@ -413,10 +413,11 @@ class Heiko extends utils.Adapter {
         await this.migrateMappingStateValues();
         await this.invalidateTelemetry('realtime');
         await this.invalidateTelemetry('settings');
+        await this.migrateGermanSettings(objects);
         await this.setStateChangedAsync('control.deviceOnline', null, true);
         await this.subscribeStatesAsync('command.*');
         await this.subscribeStatesAsync('control.*');
-        await this.subscribeStatesAsync(`${this.parameterId('Einstellungen')}.*`);
+        await this.subscribeStatesAsync(`${parameterId('Einstellungen')}.*`);
         await this.setStateAsync('info.connection', { val: false, ack: true, q: 0 });
         await this.setStateAsync('info.bridgeListening', { val: false, ack: true, q: 0 });
         await this.setStateAsync('info.lastError', { val: '', ack: true, q: 0 });
@@ -1264,7 +1265,11 @@ class Heiko extends utils.Adapter {
         await this.setNumericTelemetryState('control.hotWaterSetpoint', hotWaterTarget);
         for (const definition of this.parameters) {
             const rawId = `setting_${definition.settingIndex.toString().padStart(3, '0')}`;
-            await this.setStateChangedAsync(definition.stateId, parameterStateValue(definition, values[rawId]), true);
+            await this.setStateChangedAsync(definition.stateId, {
+                val: parameterStateValue(definition, values[rawId]),
+                ack: true,
+                q: 0,
+            });
         }
         this.confirmPendingDirectWrite(values, session, receiveSequence);
         await this.bumpSettingsUpdates();
@@ -2823,7 +2828,7 @@ class Heiko extends utils.Adapter {
                 protocolCommand: 'CMD02',
                 parameter: 'par24',
                 parameterIndex: 23,
-                sourceState: this.parameterId('Einstellungen.HeizKühlkreis1.HeizkurveAktivieren'),
+                sourceState: parameterId('Einstellungen.HeizKühlkreis1.HeizkurveAktivieren'),
                 mappingConfidence: 'verified-official-form-and-live-cmd02',
             },
         );
@@ -2951,9 +2956,9 @@ class Heiko extends utils.Adapter {
         }
         await this.ensureStringState('settings.rawJson', 'CMD02 Rohwerte JSON', 'json', true, false);
 
-        await this.ensureChannel(this.parameterId('Einstellungen'), 'Bestätigte Einstellungen');
+        await this.ensureChannel(parameterId('Einstellungen'), 'Bestätigte Einstellungen');
         for (const section of PARAMETER_SECTIONS) {
-            await this.ensureChannel(this.parameterId(`Einstellungen.${section.id}`), {
+            await this.ensureChannel(parameterId(`Einstellungen.${section.id}`), {
                 de: section.name,
                 en: section.nameEn,
             });
@@ -2962,7 +2967,7 @@ class Heiko extends utils.Adapter {
             await this.ensureConfirmedParameterState(definition);
         }
         await this.ensureNumberState(
-            this.parameterId('Einstellungen.AnzahlBestätigteParameter'),
+            parameterId('Einstellungen.AnzahlBestätigteParameter'),
             'Anzahl bestätigter Parameter',
             'value',
             undefined,
@@ -2970,7 +2975,7 @@ class Heiko extends utils.Adapter {
             false,
         );
         await this.ensureNumberState(
-            this.parameterId('Einstellungen.AnzahlSchreibbareParameter'),
+            parameterId('Einstellungen.AnzahlSchreibbareParameter'),
             'Anzahl direkt schreibbarer Parameter',
             'value',
             undefined,
@@ -2978,12 +2983,12 @@ class Heiko extends utils.Adapter {
             false,
         );
         await this.setStateAsync(
-            this.parameterId('Einstellungen.AnzahlBestätigteParameter'),
+            parameterId('Einstellungen.AnzahlBestätigteParameter'),
             PARAMETER_DEFINITIONS.length,
             true,
         );
         await this.setStateAsync(
-            this.parameterId('Einstellungen.AnzahlSchreibbareParameter'),
+            parameterId('Einstellungen.AnzahlSchreibbareParameter'),
             PARAMETER_DEFINITIONS.filter((definition) => definition.writable).length,
             true,
         );
@@ -3185,7 +3190,7 @@ class Heiko extends utils.Adapter {
                 'heatingSetpoint',
                 'coolingSetpoint',
                 'hotWaterSetpoint',
-                `${this.parameterId('Einstellungen')}.* (125 writable)`,
+                `${parameterId('Einstellungen')}.* (125 writable)`,
             ]),
             ack: true,
         });
@@ -3227,6 +3232,81 @@ class Heiko extends utils.Adapter {
 
     private async removeLegacyExternalInputObjects(): Promise<void> {
         await this.deleteObjectIfExists(`info.${'m'}qttConnected`);
+    }
+
+    private async migrateGermanSettings(objects: Record<string, ioBroker.AdapterScopedObject>): Promise<void> {
+        const prefix = `${this.namespace}.`;
+        const remaining = new Set(Object.keys(objects).map((id) => id.slice(prefix.length)));
+        const moves = [...PARAMETER_MOVES].filter(([id]) => remaining.has(id)).sort(([a], [b]) => b.length - a.length);
+        const targets = new Set<string>();
+        let moved = 0;
+        for (const [source, target] of moves) {
+            // Keep parents of unknown or conflicting children. Delete only verified individual objects.
+            if ([...remaining].some((id) => id.startsWith(`${source}.`))) {
+                continue;
+            }
+            const old = await this.getObjectAsync(source);
+            const next = await this.getObjectAsync(target);
+            if (!old || !next || old.type !== next.type || targets.has(target)) {
+                this.log.warn(`Keeping conflicting legacy object ${source}. Check its mapping to ${target}.`);
+                continue;
+            }
+            const custom = old.common.custom ?? {};
+            const existing = next.common.custom ?? {};
+            if (
+                Object.entries(custom).some(
+                    ([key, config]) => key in existing && !isDeepStrictEqual(existing[key], config),
+                )
+            ) {
+                this.log.warn(`Keeping ${source} because its custom settings conflict with ${target}.`);
+                continue;
+            }
+            const state = old.type === 'state' ? await this.getStateAsync(source) : null;
+            const copy = state?.ack && state.val !== null && this.parametersById.has(target);
+            if (copy && next.type === 'state' && typeof state.val !== next.common.type) {
+                this.log.warn(`Keeping ${source} because its value type differs from ${target}.`);
+                continue;
+            }
+            // Preserve a user-assigned display name without replacing a pre-existing destination name.
+            const name = objects[prefix + target] ? next.common.name : old.common.name;
+            if (hasCustomSettings(old.common) || !isDeepStrictEqual(name, next.common.name)) {
+                await this.extendObjectAsync(target, {
+                    common: hasCustomSettings(old.common) ? { name, custom: { ...existing, ...custom } } : { name },
+                });
+                const saved = await this.getObjectAsync(target);
+                if (
+                    !saved ||
+                    !isDeepStrictEqual(saved.common.custom ?? {}, { ...existing, ...custom }) ||
+                    !isDeepStrictEqual(saved.common.name, name)
+                ) {
+                    throw new Error(`Could not verify metadata migration to ${target}`);
+                }
+            }
+            if (copy) {
+                // A migrated value is historical, never a command or a fresh controller response.
+                await this.setStateAsync(target, { val: state.val, ack: true, q: 0x40 });
+                const saved = await this.getStateAsync(target);
+                if (!saved?.ack || saved.val !== state.val || saved.q !== 0x40) {
+                    throw new Error(`Could not verify settings migration to ${target}`);
+                }
+            }
+            if (
+                !isDeepStrictEqual((await this.getObjectAsync(source))?.common, old.common) ||
+                (old.type === 'state' && !isDeepStrictEqual(await this.getStateAsync(source), state))
+            ) {
+                this.log.warn(`Keeping ${source} because it changed during migration.`);
+                continue;
+            }
+            await this.delObjectAsync(source);
+            remaining.delete(source);
+            targets.add(target);
+            moved++;
+        }
+        if (moved) {
+            this.log.info(
+                `Moved ${moved} objects to confirmedSettings. Update scripts and aliases using the migration guide.`,
+            );
+        }
     }
 
     private async migrateLegacyParameterObjects(objects: Record<string, ioBroker.AdapterScopedObject>): Promise<void> {
@@ -3407,17 +3487,21 @@ class Heiko extends utils.Adapter {
 
     private async ensureChannel(id: string, name: string | BilingualText): Promise<void> {
         const localized = localizedName(id, name);
-        await this.extendObjectAsync(id, {
-            type: 'channel',
-            common: {
-                name: localized,
-                desc: localizedDescription(id, {
-                    en: `Adapter channel for ${localized.en}.`,
-                    de: `Adapterkanal für ${localized.de}.`,
-                }),
+        await this.extendObjectAsync(
+            id,
+            {
+                type: 'channel',
+                common: {
+                    name: localized,
+                    desc: localizedDescription(id, {
+                        en: `Adapter channel for ${localized.en}.`,
+                        de: `Adapterkanal für ${localized.de}.`,
+                    }),
+                },
+                native: {},
             },
-            native: {},
-        });
+            { preserve: { common: ['name'] } },
+        );
     }
 
     private async ensureConfirmedParameterState(definition: ConfirmedParameterDefinition): Promise<void> {
@@ -3439,22 +3523,26 @@ class Heiko extends utils.Adapter {
             common.states = definition.states ? polishStates(definition.states) : undefined;
         }
 
-        await this.extendObjectAsync(definition.stateId, {
-            type: 'state',
-            common,
-            native: {
-                source: 'Official MyHeatPump setdata form matched against live CMD02',
-                sourceEndpoint: '/a/amt/setdata/form',
-                officialFieldName: definition.fieldName,
-                parameterIndex: definition.settingIndex,
-                sourceState: `settings.rawJson.setting_${definition.settingIndex.toString().padStart(3, '0')}`,
-                protocolReadCommand: 'CMD02',
-                protocolWriteCommand: definition.writable ? 'CMD05' : undefined,
-                writeConfirmation: definition.writable ? 'exact fresh CMD02 readback' : undefined,
-                mappingConfidence: 'verified-official-form-and-live-cmd02',
-                officialSection: definition.sectionName,
+        await this.extendObjectAsync(
+            definition.stateId,
+            {
+                type: 'state',
+                common,
+                native: {
+                    source: 'Official MyHeatPump setdata form matched against live CMD02',
+                    sourceEndpoint: '/a/amt/setdata/form',
+                    officialFieldName: definition.fieldName,
+                    parameterIndex: definition.settingIndex,
+                    sourceState: `settings.rawJson.setting_${definition.settingIndex.toString().padStart(3, '0')}`,
+                    protocolReadCommand: 'CMD02',
+                    protocolWriteCommand: definition.writable ? 'CMD05' : undefined,
+                    writeConfirmation: definition.writable ? 'exact fresh CMD02 readback' : undefined,
+                    mappingConfidence: 'verified-official-form-and-live-cmd02',
+                    officialSection: definition.sectionName,
+                },
             },
-        });
+            { preserve: { common: ['name'] } },
+        );
         await this.ensureInitialState(definition.stateId, null);
     }
 
@@ -3466,19 +3554,23 @@ class Heiko extends utils.Adapter {
         write: boolean,
     ): Promise<void> {
         const localized = localizedName(id, name);
-        await this.extendObjectAsync(id, {
-            type: 'state',
-            common: {
-                name: localized,
-                type: 'string',
-                role,
-                read,
-                write,
-                def: '',
-                desc: localizedStateDescription(id, name),
+        await this.extendObjectAsync(
+            id,
+            {
+                type: 'state',
+                common: {
+                    name: localized,
+                    type: 'string',
+                    role,
+                    read,
+                    write,
+                    def: '',
+                    desc: localizedStateDescription(id, name),
+                },
+                native: {},
             },
-            native: {},
-        });
+            { preserve: { common: ['name'] } },
+        );
         await this.ensureInitialState(id, '');
     }
 
@@ -3493,19 +3585,23 @@ class Heiko extends utils.Adapter {
         native: Record<string, unknown> = {},
     ): Promise<void> {
         const localized = localizedName(id, name);
-        await this.extendObjectAsync(id, {
-            type: 'state',
-            common: {
-                name: localized,
-                type: 'number',
-                role,
-                unit,
-                desc: localizedStateDescription(id, name, description),
-                read,
-                write,
+        await this.extendObjectAsync(
+            id,
+            {
+                type: 'state',
+                common: {
+                    name: localized,
+                    type: 'number',
+                    role,
+                    unit,
+                    desc: localizedStateDescription(id, name, description),
+                    read,
+                    write,
+                },
+                native,
             },
-            native,
-        });
+            { preserve: { common: ['name'] } },
+        );
         await this.ensureInitialState(id, null);
     }
 
@@ -3517,19 +3613,23 @@ class Heiko extends utils.Adapter {
         write: boolean,
     ): Promise<void> {
         const localized = localizedName(id, name);
-        await this.extendObjectAsync(id, {
-            type: 'state',
-            common: {
-                name: localized,
-                type: 'boolean',
-                role,
-                read: role === 'button' ? false : read,
-                write,
-                def: false,
-                desc: localizedStateDescription(id, name),
+        await this.extendObjectAsync(
+            id,
+            {
+                type: 'state',
+                common: {
+                    name: localized,
+                    type: 'boolean',
+                    role,
+                    read: role === 'button' ? false : read,
+                    write,
+                    def: false,
+                    desc: localizedStateDescription(id, name),
+                },
+                native: {},
             },
-            native: {},
-        });
+            { preserve: { common: ['name'] } },
+        );
         await this.ensureInitialState(id, false);
     }
 
@@ -3541,18 +3641,22 @@ class Heiko extends utils.Adapter {
         native: Record<string, unknown> = {},
     ): Promise<void> {
         const localized = localizedName(id, name);
-        await this.extendObjectAsync(id, {
-            type: 'state',
-            common: {
-                name: localized,
-                type: 'boolean',
-                role,
-                desc: localizedStateDescription(id, name, description),
-                read: true,
-                write: false,
+        await this.extendObjectAsync(
+            id,
+            {
+                type: 'state',
+                common: {
+                    name: localized,
+                    type: 'boolean',
+                    role,
+                    desc: localizedStateDescription(id, name, description),
+                    read: true,
+                    write: false,
+                },
+                native,
             },
-            native,
-        });
+            { preserve: { common: ['name'] } },
+        );
         await this.ensureInitialState(id, null);
     }
 

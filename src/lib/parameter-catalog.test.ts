@@ -1,10 +1,7 @@
 import { strict as assert } from 'node:assert';
-import {
-    normalizeConfirmedParameterValue,
-    PARAMETER_BY_STATE_ID,
-    PARAMETER_DEFINITIONS,
-    parameterStateValue,
-} from './parameter-catalog';
+import { normalizeConfirmedParameterValue, PARAMETER_DEFINITIONS, parameterStateValue } from './parameter-catalog';
+
+const PARAMETER_BY_STATE_ID = new Map(PARAMETER_DEFINITIONS.map((field) => [field.stateId, field]));
 
 describe('confirmed MyHeatPump parameter catalog', () => {
     it('contains only the 128 page fields confirmed against CMD02', () => {

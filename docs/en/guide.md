@@ -47,12 +47,8 @@ The adapter is in ongoing productive use on a HEIKO THERMAL 12 installation, inc
 ### Installation and migration
 
 - **Admin**, once listed in your selected repository, search for **heiko** under Adapters, install it and review the instance before pointing the W600 at it. Latest and Stable are separate channels.
-- **Upgrade** to Node.js 22.22.2 or later before installing 0.14.3. Listener settings migrate to `bind` and `port`. Check the address, port, forwarding and retention after updating. Both forwarding and raw-frame retention default to off for new instances. Keep a backup of the old configuration for rollback.
+- **Upgrade** to Node.js 22.22.2 or later before installing 0.15.0. Listener settings migrate to `bind` and `port`. Check the address, port, forwarding and retention after updating. Both forwarding and raw-frame retention default to off for new instances. Keep a backup of the old configuration for rollback.
 - **Removal** requires restoring the original W600 route first. Stop and delete only the intended instance in Admin. Uninstall the adapter under Adapters when no instances are needed.
-
-### npm and manual deployment
-
-For a managed npm deployment, back up ioBroker and select the exact published version of [iobroker.heiko](https://www.npmjs.com/package/iobroker.heiko) in your deployment tool. For a manual offline transfer, download the matching .tgz from the [release](https://github.com/Zorax24/ioBroker.heiko/releases/latest), verify its SHA-256 and use the local archive as the package source. Complete instance setup through Admin. Keep an existing instance when upgrading.
 
 ## Connect The Heat Pump
 
@@ -106,7 +102,7 @@ With a heating curve, read `status.effectiveFlowSetpoint` for the effective flow
 - `status.*`: operating mode/activity, reported compressor/fan/pump states, flow switch, defrost, and effective flow target.
 - `realtime.*`: mapped measurements and `realtime.rawJson` for CMD01 values.
 - `settings.*`: compact confirmed CMD02 values; `settings.rawJson` retains wire values.
-- `confirmedSettings.*` / `Einstellungen.*`: 128 named settings-page fields mapped to CMD02; 125 are writable subject to catalog constraints and explicit write enablement.
+- `confirmedSettings.*`: 128 named settings-page fields mapped to CMD02; 125 are writable subject to catalog constraints and explicit write enablement.
 - `bridge.*`, `meta.*`, `frames.*`, `diagnostics.*`: connection, freshness, frame, and protocol diagnostics.
 - `control.*`, `writes.*`, `command.*`: control readiness/results, write records, and protocol commands.
 
@@ -122,9 +118,7 @@ Use state IDs rather than display labels in scripts and visualizations. IDs are 
 
 State names, descriptions, and parameter groups are available in English, German and Polish. Select your ioBroker Admin language to see the corresponding display names. In Polish, examples include **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** and **Zadana temperatura zasilania bez krzywej grzewczej**. Selection labels include all three languages where applicable. The adapter logs in English. Error states may include translations and external messages.
 
-Existing instances with the original parameter catalog keep their IDs. New installations use stable English paths, such as `confirmedSettings.circuit1.par023` for the cooling target. Existing `Einstellungen.*` IDs keep their original spelling, including ASCII variants. Use the actual ID in Admin when transferring scripts between instances.
-
-Existing technical object IDs are not translated. For example, `Einstellungen.HeizKühlkreis1.KühlSolltemperatur` displays as **Cooling setpoint** in English, but its ID stays unchanged so scripts, aliases, history, and dashboards keep working. Use the display-name column in Admin when browsing the objects.
+On the first start, HEIKO moves known `Einstellungen.*` objects to `confirmedSettings.*` and copies their custom settings. Acknowledged parameter values are marked stale (quality `0x40`) until fresh data arrives. Pending writes are discarded. Historical samples remain under the previous ID. Back up your objects, states and configuration before updating. Pause automations and update scripts, aliases and dashboards with the [migration table](migration.md). Check any conflicts in the log before re-enabling automations. To roll back, restore the matching pre-upgrade backup.
 
 Before update or removal, back up ioBroker and record the instance configuration. For rollback, retain the previous adapter package and verify connection and telemetry freshness after restoring it. The `0.12.3` to `0.13.1` update and passive acceptance are recorded in [validation](validation.md); no controls were actuated and rollback was not tested. Before removing an active bridge, restore the W600's previous network route if it depended on this adapter.
 

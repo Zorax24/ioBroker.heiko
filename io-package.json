@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "heiko",
-        "version": "0.14.3",
+        "version": "0.15.0",
         "news": {
+            "0.15.0": {
+                "en": "Settings move to confirmedSettings.*. Back up ioBroker and update scripts, aliases and dashboards. Confirmed values and custom settings are migrated.",
+                "de": "Die Einstellungen wechseln zu confirmedSettings.*. Bitte ioBroker sichern und Skripte, Aliase und Visualisierungen anpassen. Bestätigte Werte und benutzerdefinierte Einstellungen werden übernommen.",
+                "ru": "Настройки переносятся в confirmedSettings.*. Создайте резервную копию ioBroker и обновите скрипты, псевдонимы и панели. Подтверждённые значения и пользовательские настройки переносятся.",
+                "pt": "As definições passam para confirmedSettings.*. Faça uma cópia de segurança do ioBroker e atualize scripts, aliases e painéis. Os valores confirmados e as definições personalizadas são migrados.",
+                "nl": "Instellingen verhuizen naar confirmedSettings.*. Maak een back-up van ioBroker en werk scripts, aliassen en dashboards bij. Bevestigde waarden en aangepaste instellingen worden overgezet.",
+                "fr": "Les réglages passent sous confirmedSettings.*. Sauvegardez ioBroker et adaptez les scripts, alias et tableaux de bord. Les valeurs confirmées et les réglages personnalisés sont transférés.",
+                "it": "Le impostazioni passano a confirmedSettings.*. Esegui un backup di ioBroker e aggiorna script, alias e pannelli. I valori confermati e le impostazioni personalizzate vengono trasferiti.",
+                "es": "Los ajustes pasan a confirmedSettings.*. Haz una copia de seguridad de ioBroker y actualiza scripts, alias y paneles. Se migran los valores confirmados y los ajustes personalizados.",
+                "pl": "Ustawienia przeniesiono do confirmedSettings.*. Utwórz kopię zapasową ioBroker i zaktualizuj skrypty, aliasy oraz panele. Potwierdzone wartości i ustawienia użytkownika zostaną przeniesione.",
+                "uk": "Налаштування перенесено в confirmedSettings.*. Створіть резервну копію ioBroker та оновіть скрипти, псевдоніми й панелі. Підтверджені значення та власні налаштування переносяться.",
+                "zh-cn": "设置迁移到 confirmedSettings.*。请备份 ioBroker 并更新脚本、别名和仪表板。已确认的值和自定义设置会一并迁移。"
+            },
             "0.14.3": {
                 "en": "Show controller setup and database startup in the integration test logs for ioBroker review. Adapter behavior is unchanged.",
                 "de": "Die Integrationstests protokollieren für die ioBroker-Prüfung jetzt die Einrichtung des Controllers und den Datenbankstart. Das Verhalten des Adapters bleibt unverändert.",

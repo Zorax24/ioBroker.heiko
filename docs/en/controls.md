@@ -33,9 +33,9 @@ A direct write is confirmed only by a complete, CRC-valid CMD02 value matching t
 
 ## Expert Parameter Controls
 
-`confirmedSettings.*` (or `Einstellungen.*` on existing instances) maps 128 named settings-page fields to CMD02 positions; 125 are writable, while `par2`, `par3`, and `par138` are read-only version fields. The catalog validates each write's numeric minimum/maximum, integer requirement, boolean value, or select option before creating CMD05.
+`confirmedSettings.*` maps 128 named settings-page fields to CMD02 positions; 125 are writable, while `par2`, `par3`, and `par138` are read-only version fields. The catalog validates each write's numeric minimum/maximum, integer requirement, boolean value, or select option before creating CMD05.
 
-Expert writes use a six-byte parameter payload (`uint16le(index)` followed by `float32le(value)`) and wait up to 12 seconds for a matching CMD02 readback on the same session. Use exact `confirmedSettings.*` (or `Einstellungen.*` on existing instances) object paths from the object tree or [MAPPING.md](../../MAPPING.md). Do not guess `parN` IDs, bypass catalog constraints with raw hex, or copy limits from another model/controller. Unmatched and unnamed fields remain non-writable.
+Expert writes use a six-byte parameter payload (`uint16le(index)` followed by `float32le(value)`) and wait up to 12 seconds for a matching CMD02 readback on the same session. Use exact `confirmedSettings.*` object paths from the object tree or [MAPPING.md](../../MAPPING.md). Do not guess `parN` IDs, bypass catalog constraints with raw hex, or copy limits from another model/controller. Unmatched and unnamed fields remain non-writable.
 
 Both direct and expert writes are disabled by default. Their local protocol behavior was covered by software integration tests; operation on a particular heat pump has not been physically tested. Review the target device, value, mode, fresh readback, and independent safeguards before enabling them.
 

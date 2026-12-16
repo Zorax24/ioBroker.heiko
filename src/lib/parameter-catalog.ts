@@ -44,9 +44,6 @@ export const PARAMETER_DEFINITIONS: readonly ConfirmedParameterDefinition[] = ty
         : field,
 );
 
-export const PARAMETER_BY_STATE_ID = new Map(
-    PARAMETER_DEFINITIONS.map((definition) => [definition.stateId, definition]),
-);
 export const PARAMETER_BY_SETTING_INDEX = new Map(
     PARAMETER_DEFINITIONS.map((definition) => [definition.settingIndex, definition]),
 );
@@ -114,14 +111,7 @@ export function portableId(id: string): string {
         .replaceAll('ß', 'ss');
 }
 
-/** Choose a single writable tree. Never create a second write path during an upgrade. */
-export function parameterIdResolver(existingIds: readonly string[]): (id: string) => string {
-    if (existingIds.some((id) => id === 'Einstellungen' || id.startsWith('Einstellungen.'))) {
-        return existingIds.some((id) => id.startsWith('Einstellungen.') && portableId(id) !== id)
-            ? (id) => id
-            : portableId;
-    }
-
+function buildParameterIds(): Map<string, string> {
     // Stable technical IDs from the protocol catalog, independent of translated names.
     const ids = new Map<string, string>([
         ['Einstellungen', 'confirmedSettings'],
@@ -135,11 +125,24 @@ export function parameterIdResolver(existingIds: readonly string[]): (id: string
     for (const definition of PARAMETER_DEFINITIONS) {
         ids.set(definition.stateId, definition.legacyStateId.replace(/^parameters\./, 'confirmedSettings.'));
     }
-    return (id) => {
-        const mapped = ids.get(id);
-        if (!mapped) {
-            throw new Error(`Missing parameter ID mapping for ${id}`);
-        }
-        return mapped;
-    };
+    return ids;
+}
+
+const ids = buildParameterIds();
+
+export function parameterId(id: string): string {
+    const mapped = ids.get(id);
+    if (!mapped) {
+        throw new Error(`Missing parameter ID mapping for ${id}`);
+    }
+    return mapped;
+}
+
+// Only migrate catalog entries, never unrelated user-created objects.
+export const PARAMETER_MOVES = new Map<string, string>();
+for (const [source, target] of ids) {
+    if (source === 'Einstellungen' || source.startsWith('Einstellungen.')) {
+        PARAMETER_MOVES.set(source, target);
+        PARAMETER_MOVES.set(portableId(source), target);
+    }
 }

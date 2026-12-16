@@ -208,7 +208,7 @@ describe('MyHeatPump cloud client', () => {
                 return Promise.resolve(jsonResponse({ status: 400, msg: 'sensitive fixture' }));
             },
         });
-        await assert.rejects(client.authenticate(), /request failed with status 400$/);
+        await assert.rejects(client.discoverControl(), /request failed with status 400$/);
         assert.equal(redirect, 'error');
     });
 

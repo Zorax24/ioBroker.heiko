@@ -28,7 +28,7 @@ Vor einem Update:
 
 1. Ein wiederherstellbares ioBroker-Backup erstellen und die Konfiguration der `heiko`-Instanz dokumentieren.
 2. Das vorherige Adapterpaket aufbewahren und die installierte Version notieren.
-3. Skripte und Historien auf alte `parameters.*`-Pfade prüfen. Instanzen mit `Einstellungen.*` behalten ihre Pfade. Neue Instanzen verwenden `confirmedSettings.*`. Alte Objekte mit eigenen History-Einstellungen bleiben erhalten, erhalten aber keine neuen Messwerte.
+3. Skripte und Aliase anhand der [ID-Tabelle](../en/migration.md) auf `confirmedSettings.*` umstellen. Alte Messreihen bleiben unter der bisherigen ID.
 4. Das Update in Admin installieren und die Konfiguration vor dem Start prüfen.
 
 Die Aktivierung des Updates startet den Adapter neu und unterbricht W600-/Upstream-Verbindungen kurz. Diese Unterbrechung einplanen; nicht den gesamten ioBroker-Controller neu starten. Eine Mapping-Schema-Aktualisierung kann alte Telemetrie leeren, bis neue gültige Frames eintreffen. Nach dem Update Instanzgesundheit, Listener, W600-Verbindung, Telemetrieaktualität und Upstream getrennt prüfen. Abhängige Skripte und Steuerungen vor dem Fortsetzen von Automationen kontrollieren.

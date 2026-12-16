@@ -12,7 +12,7 @@ Monitor your [HEIKO](https://heiko.pl/) heat pump locally in ioBroker. The **USR
 
 ## Quick Start
 
-1. **Install** [heiko](https://www.npmjs.com/package/iobroker.heiko) from **Admin → Adapters** once listed in your repository. Create one instance and restrict its listener to your trusted network.
+1. **Install** **heiko** from **Admin → Adapters** once listed in your repository. Create one instance and restrict its listener to your trusted network.
 2. **Connect** the W600. Save its original destination for rollback. Set the TCP client destination to the ioBroker host’s LAN address and port `8899` by default. Never enter `0.0.0.0` as the destination or expose the port to the internet.
 3. **Verify** that the timestamps below advance and the measurements match your controller. A connection alone does not guarantee fresh readings. A value of `null` means unavailable.
 
@@ -29,7 +29,7 @@ Monitor your [HEIKO](https://heiko.pl/) heat pump locally in ioBroker. The **USR
 
 Check [control limits](docs/en/controls.md) before enabling writes. Wait for a fresh matching readback before treating a change as successful.
 
-**Next update** · Existing `Einstellungen.*` IDs stay intact. New installations will use `confirmedSettings.*`. These changes are not in the published 0.14.3 package.
+**Upgrading to 0.15.0** · Back up ioBroker first. Update scripts, aliases and dashboards from `Einstellungen.*` to `confirmedSettings.*` using the [ID table](docs/en/migration.md).
 
 ## Guides and support
 
@@ -40,6 +40,13 @@ Remove device IDs, addresses and private readings before [reporting an issue](ht
 Independent community project developed with AI assistance. [Home Assistant integration](https://github.com/Zorax24/home-assistant-heiko)
 
 ## Changelog
+
+### 0.15.0 (2026-12-16)
+
+- Breaking change: settings move from Einstellungen.* to confirmedSettings.*. Back up ioBroker and update scripts, aliases and dashboards using the migration table.
+- Migrate confirmed values and custom settings once. Mark migrated readings as stale until fresh data arrives. Never replay pending commands.
+- Preserve history configuration when readings disappear, correct state roles and declare optional cloud access.
+- Simplify the guides, document installation through Admin and remove unused code.
 
 ### 0.14.3 (2026-12-15)
 

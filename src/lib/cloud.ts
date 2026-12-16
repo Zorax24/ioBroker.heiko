@@ -150,10 +150,6 @@ export class MyHeatPumpCloudClient {
         this.loginPromise = null;
     }
 
-    public async authenticate(): Promise<void> {
-        await this.ensureToken(this.sessionController.signal);
-    }
-
     public async discoverControl(deviceSelector = ''): Promise<CloudControlSnapshot> {
         const signal = this.sessionController.signal;
         throwIfAborted(signal);

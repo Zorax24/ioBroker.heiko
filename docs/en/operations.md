@@ -28,7 +28,7 @@ Before updating:
 
 1. Create a restorable ioBroker backup and record the `heiko` instance configuration.
 2. Retain the previous adapter package and note the installed version.
-3. Check scripts and history for legacy `parameters.*` paths. Existing `Einstellungen.*` paths remain unchanged. New instances use `confirmedSettings.*`. Obsolete objects with custom settings are preserved but no longer updated.
+3. Update scripts and aliases to `confirmedSettings.*` using the [migration table](migration.md). Historical samples remain under the previous ID.
 4. Update through Admin and check the instance configuration before startup.
 
 Activating an update restarts the adapter and briefly interrupts W600/upstream connections. Schedule that interruption; do not restart the entire ioBroker controller. A mapping-schema update may clear old telemetry until the next valid frames arrive. After an update, verify instance health, listener state, W600 connectivity, telemetry freshness, and upstream state separately. Review dependent scripts and controls before resuming automations.

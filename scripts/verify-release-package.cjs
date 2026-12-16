@@ -62,6 +62,7 @@ for (const required of [
     'package/docs/de/README.md',
     'package/docs/pl/README.md',
     'package/docs/en/guide.md',
+    'package/docs/en/migration.md',
     'package/docs/de/guide.md',
     'package/docs/pl/guide.md',
     'package/admin/i18n/pl.json',

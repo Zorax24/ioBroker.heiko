@@ -12,7 +12,7 @@ Odczytuj lokalnie w ioBroker temperatury, częstotliwość pracy sprężarki i s
 
 ## Szybki start
 
-1. **Instalacja.** Gdy [heiko](https://www.npmjs.com/package/iobroker.heiko) pojawi się w wybranym repozytorium, zainstaluj adapter w **Admin → Adaptery**. Utwórz jedną instancję i ogranicz dostęp do zaufanej sieci.
+1. **Instalacja.** Gdy **heiko** pojawi się w wybranym repozytorium, zainstaluj adapter w **Admin → Adaptery**. Utwórz jedną instancję i ogranicz dostęp do zaufanej sieci.
 2. **Połączenie.** Zapisz dotychczasowe ustawienia W600, aby móc je przywrócić. W konfiguracji klienta TCP podaj adres LAN hosta ioBroker i port (domyślnie `8899`). Nie używaj adresu docelowego `0.0.0.0` ani nie udostępniaj portu w internecie.
 3. **Weryfikacja.** Sprawdź, czy znaczniki czasu się zmieniają, a odczyty zgadzają się z wartościami na sterowniku. Samo połączenie nie gwarantuje aktualnych danych. `null` oznacza brak wartości.
 
@@ -29,7 +29,7 @@ Odczytuj lokalnie w ioBroker temperatury, częstotliwość pracy sprężarki i s
 
 Przed włączeniem zapisu przeczytaj [zasady sterowania](guide.md#dane-i-sterowanie). Zmianę potwierdza dopiero ponowny odczyt nowej wartości ze sterownika.
 
-**Następna aktualizacja** · Dotychczasowe identyfikatory `Einstellungen.*` pozostaną bez zmian. Nowe instalacje będą korzystać z `confirmedSettings.*`. Opublikowany pakiet 0.14.3 jeszcze nie zawiera tej zmiany.
+**Aktualizacja do 0.15.0** · Najpierw wykonaj kopię zapasową ioBroker. Zmień `Einstellungen.*` na `confirmedSettings.*` w skryptach, aliasach i panelach zgodnie z [tabelą identyfikatorów](../en/migration.md).
 
 ## Dokumentacja i pomoc
 
