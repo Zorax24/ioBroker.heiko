@@ -1,5 +1,7 @@
 # HEIKO · Konfiguracja i pomoc
 
+**Od 0.16.0** · Domyślnie dozwolone jest jedno połączenie W600. Wpisz pojedynczy adres IPv4 lub IPv6 w `allowedSourceIp`, aby ograniczyć dostęp. Puste pole zezwala na każdy adres. Nieprawidłowy adres uniemożliwia uruchomienie serwera TCP. Włącz `allowSecondClient` tylko do monitorowania z dwoma klientami. Dwa połączenia blokują lokalny zapis. Pozostaw `allowReservedCommands` wyłączone. Działanie poleceń 08 i 09 nie jest udokumentowane.
+
 [Szybki start](README.md) · [English](../en/guide.md) · [Deutsch](../de/guide.md) · [Polski](../pl/guide.md)
 
 ## Zrzuty ekranu
@@ -87,4 +89,4 @@ Zachowaj poprzedni pakiet i kopię zapasową. Po aktualizacji lub przywróceniu 
 
 W [zgłoszeniu błędu](https://github.com/Zorax24/ioBroker.heiko/issues) podaj wersję adaptera, Node.js, kontrolera i Admin, objaw oraz zanonimizowany fragment logu. Usuń hasła, tokeny, MAC/MN, numery seryjne, adresy prywatne i dane konta. Nie udostępniaj surowych ramek ani kopii bazy bez kontroli danych prywatnych.
 
-Szczegółowe dokumenty po angielsku: [sterowanie](../en/controls.md), [eksploatacja](../en/operations.md), [mapowanie](../../MAPPING.md), [walidacja](../en/validation.md), [historia zmian](../../README.md#changelog).
+Szczegółowe dokumenty po angielsku: [sterowanie](../en/controls.md), [eksploatacja](../en/operations.md), [mapowanie](../en/MAPPING.md), [walidacja](../en/validation.md), [historia zmian](../../README.md#changelog).

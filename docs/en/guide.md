@@ -1,5 +1,7 @@
 # HEIKO · Setup and troubleshooting
 
+**Since 0.16.0** · One W600 connection is accepted by default. Set `allowedSourceIp` to a single IPv4 or IPv6 address to restrict access. An empty field allows any address. An invalid address prevents startup of the listener. Enable `allowSecondClient` only for two-client monitoring. Two active clients disable local writes. Leave `allowReservedCommands` off. Commands 08 and 09 have undocumented effects.
+
 [Quick start](../../README.md) · [English](../en/guide.md) · [Deutsch](../de/guide.md) · [Polski](../pl/guide.md)
 
 ## Screenshots
@@ -112,11 +114,11 @@ Direct writes are disabled by default. The full settings catalog also contains s
 
 ## Updates, Backup And Removal
 
-Use state IDs rather than display labels in scripts and visualizations. IDs are stable across the documented catalog comparison; since `0.12.0`, descriptive German parameter IDs replaced older `parNN` object IDs. Check legacy scripts, aliases, history, and dashboards when upgrading from an older version. See [MAPPING.md](../../MAPPING.md).
+Use state IDs rather than display labels in scripts and visualizations. IDs are stable across the documented catalog comparison; since `0.12.0`, descriptive German parameter IDs replaced older `parNN` object IDs. Check legacy scripts, aliases, history, and dashboards when upgrading from an older version. See [MAPPING.md](MAPPING.md).
 
 ### Display language
 
-State names, descriptions, and parameter groups are available in English, German and Polish. Select your ioBroker Admin language to see the corresponding display names. In Polish, examples include **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** and **Zadana temperatura zasilania bez krzywej grzewczej**. Selection labels include all three languages where applicable. The adapter logs in English. Error states may include translations and external messages.
+State names, descriptions, and parameter groups are available in English, German and Polish. Select your ioBroker Admin language to see the corresponding display names. In Polish, examples include **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** and **Zadana temperatura zasilania bez krzywej grzewczej**. Option labels and adapter messages are in English. External errors keep their original language.
 
 On the first start, HEIKO moves known `Einstellungen.*` objects to `confirmedSettings.*` and copies their custom settings. Acknowledged parameter values are marked stale (quality `0x40`) until fresh data arrives. Pending writes are discarded. Historical samples remain under the previous ID. Back up your objects, states and configuration before updating. Pause automations and update scripts, aliases and dashboards with the [migration table](migration.md). Check any conflicts in the log before re-enabling automations. To roll back, restore the matching pre-upgrade backup.
 
@@ -142,6 +144,6 @@ New instances discard raw frames by default. `retainRawFrames=false` suppresses 
 
 - [Installation, operations, backup, and rollback](operations.md)
 - [Controls and state semantics](controls.md)
-- [Protocol and state mapping](../../MAPPING.md)
+- [Protocol and state mapping](MAPPING.md)
 - [Validation scope and evidence](validation.md)
 - [Third-party notices](../../THIRD_PARTY_NOTICES.md)

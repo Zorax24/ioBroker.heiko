@@ -15,7 +15,7 @@ const {
     PARAMETER_SECTIONS,
     parameterId: freshId,
 } = require('../build/lib/parameter-catalog.js');
-const { polishText, polishStates } = require('../build/lib/polish.js');
+const { polishText } = require('../build/lib/polish.js');
 const {
     FrameReader,
     TEST_MN_A,
@@ -651,6 +651,14 @@ tests.integration(adapterRoot, {
                     }),
                 );
                 assert.ok(dump['heiko.0.realtime.Tuo']);
+                for (const id of ['auxiliaryHeaterRuntime', 'heatingBackupHeaterRuntime', 'dhwBackupHeaterRuntime']) {
+                    assert.equal(dump['heiko.0.realtime.' + id].common.unit, 'm');
+                }
+                for (const entry of Object.values(dump)) {
+                    for (const option of Object.values(entry.common.states ?? {})) {
+                        assert.doesNotMatch(option, / \/ /, entry._id);
+                    }
+                }
                 assert.ok(!Object.keys(dump).some((key) => key.startsWith('heiko.0.Einstellungen')));
                 for (const key of [
                     'info.bridgeListening',
@@ -710,7 +718,7 @@ tests.integration(adapterRoot, {
                         `${definition.stateId}: language-selectable description`,
                     );
                     if (definition.states) {
-                        assert.deepEqual(objectCommon(object).states, polishStates(definition.states));
+                        assert.deepEqual(objectCommon(object).states, Object.fromEntries(Object.entries(definition.states).map(([key, text]) => [key, text.split(' / ').pop()])));
                     }
                 }
                 for (const section of PARAMETER_SECTIONS) {
@@ -2029,6 +2037,8 @@ tests.integration(adapterRoot, {
                 await harness.changeAdapterConfig('heiko', {
                     native: {
                         bridgeEnabled: true,
+                        allowedSourceIp: '127.0.0.1',
+                        allowSecondClient: true,
                         upstreamEnabled: false,
                         directWritesEnabled: true,
                         cloudControlEnabled: false,

@@ -14,6 +14,6 @@ npm run test:regressions
 npm run test:integration
 ```
 
-Use loopback, mocks and synthetic frames. Do not connect tests to a device, live ioBroker, or a manufacturer endpoint. Add a regression test that fails before your fix. For protocol changes, document field offsets, units, range evidence and readback semantics in [MAPPING.md](MAPPING.md). Leave unverified fields read-only. Distinguish sending a command from receiving a fresh matching response.
+Use loopback, mocks and synthetic frames. Do not connect tests to a device, live ioBroker, or a manufacturer endpoint. Add a regression test that fails before your fix. For protocol changes, document field offsets, units, range evidence and readback semantics in [MAPPING.md](docs/en/MAPPING.md). Leave unverified fields read-only. Distinguish sending a command from receiving a fresh matching response.
 
 Keep state IDs, enum keys, credentials and existing installation settings compatible. Explain any unavoidable migration and recovery steps. Update the English, German and Polish guides and applicable Admin translations. Add a changelog entry. Note AI assistance, tests run and limitations in the pull request. Only submit material you may distribute under the project license.

@@ -44,7 +44,6 @@ import { stringifyPayload } from './lib/value';
 import type { ParsedTelemetryValue } from './lib/value';
 import { localizedDescription, localizedName, translatedText } from './lib/object-localization';
 import type { BilingualText } from './lib/object-localization';
-import { polishStates } from './lib/polish';
 
 interface BridgeSession {
     id: string;
@@ -189,111 +188,13 @@ function resolveTcpEndpoint(
     return { host, port: configuredPort };
 }
 
-const CLOUD_MODE_GERMAN_NAMES: Record<string, string> = {
-    standby: 'Standby',
-    'hot water': 'Warmwasser',
-    heating: 'Heizen',
-    cooling: 'Kühlen',
-    automatic: 'Automatik',
-    'heating + hot water': 'Heizen + Warmwasser',
-    'cooling + hot water': 'Kühlen + Warmwasser',
-};
-
-function bilingualCloudModeName(name: string): string {
-    const german = CLOUD_MODE_GERMAN_NAMES[name.trim().toLocaleLowerCase('en')];
-    return german ? `${german} / ${name}` : `Sonstiger Modus (${name}) / Other mode (${name})`;
+// The controller 6/7 type declarations do not yet include the optional registry API.
+interface ResourceRegistry {
+    registerUsedResource?: (type: 'tcpPort', data: { port: number; bind: string }) => Promise<void>;
 }
 
-const BILINGUAL_RUNTIME_ERRORS: Record<string, string> = {
-    'Invalid bridge listen host or port; expected a host and TCP port from 1 to 65535':
-        'Ungültiger Bridge-Listener-Host oder -Port; erwartet werden ein Host und ein TCP-Port von 1 bis 65535',
-    'Invalid upstream host or port; W600 local telemetry remains available':
-        'Ungültiger Upstream-Host oder -Port; die lokale W600-Telemetrie bleibt verfügbar',
-    'Direct W600 writes are disabled in adapter settings':
-        'Direkte W600-Schreibzugriffe sind in den Adaptereinstellungen deaktiviert',
-    'Another heat-pump control command is still running': 'Ein anderer Wärmepumpen-Steuerbefehl wird noch ausgeführt',
-    'No active W600 connection for direct control': 'Keine aktive W600-Verbindung für die direkte Steuerung',
-    'No verified W600 frame context is available': 'Es liegt kein bestätigter W600-Frame-Kontext vor',
-    'The W600 connection changed before the direct command could be sent':
-        'Die W600-Verbindung wechselte, bevor der direkte Befehl gesendet werden konnte',
-    'Power must be true or false': 'Der Ein/Aus-Zustand muss true oder false sein',
-    'Direct mode supports standby, hot water, heating, cooling and automatic (0 through 4)':
-        'Direkt unterstützt werden Standby, Warmwasser, Heizen, Kühlen und Automatik (0 bis 4)',
-    'The confirmed heating target definition is unavailable': 'Die bestätigte Definition des Heiz-Sollwerts fehlt',
-    'The confirmed hot-water target definition is unavailable':
-        'Die bestätigte Definition des Warmwasser-Sollwerts fehlt',
-    'MyHeatPump cloud integration is disabled': 'Die MyHeatPump-Cloud-Integration ist deaktiviert',
-    'MyHeatPump writes are disabled in adapter settings':
-        'MyHeatPump-Schreibzugriffe sind in den Adaptereinstellungen deaktiviert',
-    'Another MyHeatPump control command is still running': 'Ein anderer MyHeatPump-Steuerbefehl wird noch ausgeführt',
-    'MyHeatPump control data is not available': 'MyHeatPump-Steuerdaten sind nicht verfügbar',
-    'The MyHeatPump device is offline': 'Das MyHeatPump-Gerät ist offline',
-    'MyHeatPump online status is unknown': 'Der Online-Status von MyHeatPump ist unbekannt',
-    'The W600 is connected only to the local bridge; a working cloud upstream is required for cloud writes':
-        'Der W600 ist nur mit der lokalen Bridge verbunden; Cloud-Schreibzugriffe benötigen einen erreichbaren Upstream',
-    'No MyHeatPump power control is mapped': 'Es ist keine MyHeatPump-Ein/Aus-Steuerung zugeordnet',
-    'Raw hex control is disabled in adapter settings':
-        'Rohdaten-Hex-Steuerung ist in den Adaptereinstellungen deaktiviert',
-    'Raw hex payload must contain complete hex bytes': 'Die Hex-Nutzlast muss aus vollständigen Hex-Bytes bestehen',
-    'No active W600 connection for raw hex command': 'Keine aktive W600-Verbindung für den Rohdaten-Hex-Befehl',
-    'No active W600-to-MyHeatPump connection for cached data publishing':
-        'Keine aktive W600-zu-MyHeatPump-Verbindung zum Senden zwischengespeicherter Daten',
-    'MyHeatPump connection closed while cached data was being published':
-        'Die MyHeatPump-Verbindung wurde beim Senden zwischengespeicherter Daten geschlossen',
-    'Adapter commands are disabled in adapter settings': 'Adapterbefehle sind in den Adaptereinstellungen deaktiviert',
-    'No active W600 connection for command': 'Keine aktive W600-Verbindung für den Befehl',
-    'No frame context available yet; wait for the first W600 frame':
-        'Noch kein Frame-Kontext vorhanden; auf den ersten W600-Frame warten',
-    'W600 connection closed before CMD02 confirmation': 'W600-Verbindung vor der CMD02-Bestätigung geschlossen',
-};
-
-function bilingualRuntimeError(message: string): string {
-    if (message.includes(' / ')) {
-        return message;
-    }
-    const exactTranslation = BILINGUAL_RUNTIME_ERRORS[message];
-    if (exactTranslation) {
-        return `${message} / ${exactTranslation}`;
-    }
-
-    let match = /^CMD02 did not confirm parameter (\d+)=([^ ]+) within 12 seconds$/.exec(message);
-    if (match) {
-        return `${message} / CMD02 hat Parameter ${match[1]}=${match[2]} nicht innerhalb von 12 Sekunden bestätigt`;
-    }
-    match = /^Unsupported command (.+)$/.exec(message);
-    if (match) {
-        return `${message} / Nicht unterstützter Befehl ${match[1]}`;
-    }
-    match = /^No valid cached cmd_(\d+) device frame is available$/.exec(message);
-    if (match) {
-        return `${message} / Kein gültiger zwischengespeicherter Geräte-Frame cmd_${match[1]} verfügbar`;
-    }
-    match = /^Cached cmd_(\d+) frame failed protocol validation$/.exec(message);
-    if (match) {
-        return `${message} / Zwischengespeicherter Frame cmd_${match[1]} hat die Protokollprüfung nicht bestanden`;
-    }
-    match = /^Cached cmd_(\d+) belongs to (.+), expected (.+)$/.exec(message);
-    if (match) {
-        return `${message} / Zwischengespeicherter Frame cmd_${match[1]} gehört zu ${match[2]}, erwartet wurde ${match[3]}`;
-    }
-    match = /^No MyHeatPump data item is mapped for (.+)$/.exec(message);
-    if (match) {
-        return `${message} / Für ${match[1]} ist kein MyHeatPump-Datenpunkt zugeordnet`;
-    }
-    match = /^Unsupported MyHeatPump mode (.+)$/.exec(message);
-    if (match) {
-        return `${message} / Nicht unterstützter MyHeatPump-Modus ${match[1]}`;
-    }
-    match =
-        /^(control\.(?:mode|heatingSetpoint|coolingSetpoint|hotWaterSetpoint)) must be (at least|at most) (.+)$/.exec(
-            message,
-        );
-    if (match) {
-        const labels = localizedName(match[1], match[1]);
-        const minimum = match[2] === 'at least';
-        return `${labels.en} must be ${match[2]} ${match[3]} / ${labels.de} muss ${minimum ? 'mindestens' : 'höchstens'} ${match[3]} betragen`;
-    }
-    return message;
+function englishOptions(states: Record<string, string>): Record<string, string> {
+    return Object.fromEntries(Object.entries(states).map(([key, label]) => [key, label.split(' / ').pop() ?? label]));
 }
 
 function localizedStateDescription(
@@ -319,7 +220,7 @@ function hasCustomSettings(common: object): boolean {
 
 function logError(error: unknown): string {
     const message = error instanceof Error ? error.message : String(error);
-    return message.split(' / ')[0];
+    return message;
 }
 
 class Heiko extends utils.Adapter {
@@ -341,7 +242,8 @@ class Heiko extends utils.Adapter {
     private upstreamReconnects = 0;
     private cloudClient: MyHeatPumpCloudClient | null = null;
     private cloudSnapshot: CloudControlSnapshot | null = null;
-    private cloudSyncTimer: ioBroker.Interval | undefined | null = null;
+    private readonly cloudMetadata = new Map<string, Partial<ioBroker.StateCommon>>();
+    private cloudSyncTimer: ioBroker.Timeout | undefined | null = null;
     private cloudSyncInProgress = false;
     private cloudCmd05Count = 0;
     private cloudCmd05History: CloudCmd05Capture[] = [];
@@ -506,22 +408,37 @@ class Heiko extends utils.Adapter {
             this.trackControlTask(this.setStateChangedAsync('info.connection', false, true));
             this.trackControlTask(this.setStateChangedAsync('info.bridgeListening', false, true));
             this.trackControlTask(this.setStateChangedAsync('bridge.status', 'invalid listener configuration', true));
-            this.trackControlTask(this.setStateChangedAsync('info.lastError', bilingualRuntimeError(message), true));
+            this.trackControlTask(this.setStateChangedAsync('info.lastError', message, true));
             this.log.error(logError(message));
             return;
         }
         const { host: listenHost, port: listenPort } = listenEndpoint;
 
+        const source = String(this.config.allowedSourceIp ?? '').trim();
+        const allowed = new net.BlockList();
+        if (source) {
+            if (!net.isIP(source)) {
+                const message = 'Invalid allowed W600 source IP. Listener disabled.';
+                this.trackControlTask(this.setStateChangedAsync('info.lastError', message, true));
+                this.trackControlTask(this.setStateChangedAsync('info.bridgeListening', false, true));
+                this.log.error(message);
+                return;
+            }
+            allowed.addAddress(source, net.isIPv6(source) ? 'ipv6' : 'ipv4');
+        }
+
         this.bridgeServer = net.createServer((socket) => {
-            if (this.unloading) {
+            const ip = socket.remoteAddress;
+            if (this.unloading || (source && (!ip || !allowed.check(ip, net.isIPv6(ip) ? 'ipv6' : 'ipv4')))) {
                 socket.destroy();
                 return;
             }
             this.handleUnitConnection(socket);
         });
 
+        this.bridgeServer.maxConnections = this.config.allowSecondClient === true ? 2 : 1;
         this.bridgeServer.on('error', (error) => {
-            const message = `Bridge listener error on ${listenHost}:${listenPort}: ${error.message} / Bridge-Listenerfehler auf ${listenHost}:${listenPort}: ${error.message}`;
+            const message = `Bridge listener error on ${listenHost}:${listenPort}: ${error.message}`;
             this.trackControlTask(this.setStateChangedAsync('info.connection', false, true));
             this.trackControlTask(this.setStateChangedAsync('info.bridgeListening', false, true));
             this.trackControlTask(this.setStateChangedAsync('info.lastError', message, true));
@@ -532,12 +449,21 @@ class Heiko extends utils.Adapter {
             if (this.unloading) {
                 return;
             }
+            this.trackControlTask(this.registerListener(listenPort, listenHost));
             this.trackControlTask(this.setStateChangedAsync('info.bridgeListening', true, true));
             this.trackControlTask(this.setStateChangedAsync('bridge.listenHost', listenHost, true));
             this.trackControlTask(this.setStateChangedAsync('bridge.listenPort', listenPort, true));
             this.trackControlTask(this.setStateChangedAsync('bridge.status', 'listening', true));
             this.log.info(`Internal W600 bridge listening on ${listenHost}:${listenPort}`);
         });
+    }
+
+    private async registerListener(port: number, bind: string): Promise<void> {
+        try {
+            await (this as ResourceRegistry).registerUsedResource?.('tcpPort', { port, bind });
+        } catch (error) {
+            this.log.warn(`Cannot register the W600 TCP listener: ${logError(error)}`);
+        }
     }
 
     private stopBridge(): void {
@@ -707,7 +633,7 @@ class Heiko extends utils.Adapter {
             if (!session.closed) {
                 session.unitSocket.resume();
             }
-            const message = `Upstream ${host}:${port} error: ${error.message} / Upstream-Fehler ${host}:${port}: ${error.message}`;
+            const message = `Upstream ${host}:${port} error: ${error.message}`;
             this.trackControlTask(this.setStateChangedAsync('bridge.lastUpstreamError', message, true));
             this.trackControlTask(
                 this.setStateChangedAsync('bridge.upstreamConnected', this.hasConnectedUpstream(), true),
@@ -1431,10 +1357,7 @@ class Heiko extends utils.Adapter {
         value: ioBroker.StateValue,
     ): Promise<void> {
         if (!definition.writable) {
-            await this.rejectDirectWrite(
-                definition.stateId,
-                `${definition.name} / ${definition.nameEn} is read-only / ist schreibgeschützt`,
-            );
+            await this.rejectDirectWrite(definition.stateId, `${definition.nameEn} is read-only`);
             return;
         }
 
@@ -1493,10 +1416,7 @@ class Heiko extends utils.Adapter {
             throw new Error('Power must be true or false');
         }
 
-        const numeric = normalizeControlNumber(
-            value,
-            localId === 'control.mode' ? 'Operating mode / Betriebsart' : 'Setpoint / Sollwert',
-        );
+        const numeric = normalizeControlNumber(value, localId === 'control.mode' ? 'Operating mode' : 'Setpoint');
         if (localId === 'control.mode') {
             const deviceMode = CONTROL_TO_DEVICE_MODE[numeric];
             if (!Number.isInteger(numeric) || deviceMode === undefined) {
@@ -1540,7 +1460,7 @@ class Heiko extends utils.Adapter {
             await this.rejectDirectWrite(
                 request.localId,
                 this.sessions.size > 1
-                    ? 'Direct W600 control requires exactly one active W600 connection / Direkte W600-Steuerung erfordert genau eine aktive W600-Verbindung'
+                    ? 'Direct W600 control requires exactly one active W600 connection'
                     : 'No active W600 connection for direct control',
             );
             return;
@@ -1788,8 +1708,7 @@ class Heiko extends utils.Adapter {
 
     private async rejectDirectWrite(localId: string, message: string): Promise<void> {
         await this.setStateChangedAsync('control.lastResult', 'rejected', true);
-        const displayMessage = bilingualRuntimeError(message);
-        await this.setStateChangedAsync('control.lastError', displayMessage, true);
+        await this.setStateChangedAsync('control.lastError', message, true);
         await this.restoreDirectWriteState(localId);
         this.log.warn('Direct W600 control write rejected. See control.lastError for details.');
     }
@@ -1841,19 +1760,18 @@ class Heiko extends utils.Adapter {
             },
         });
         this.trackControlTask(this.syncCloudControl());
+    }
 
-        const configuredInterval = Number(this.config.cloudSyncIntervalSec) || 60;
-        const intervalSeconds = Math.min(3_600, Math.max(15, configuredInterval));
-        this.cloudSyncTimer = this.setInterval(() => {
-            this.trackControlTask(this.syncCloudControl());
-        }, intervalSeconds * 1_000);
+    private cancelCloudTimer(): void {
+        if (this.cloudSyncTimer) {
+            this.clearTimeout(this.cloudSyncTimer);
+            this.cloudSyncTimer = null;
+        }
     }
 
     private stopCloudControl(): void {
-        if (this.cloudSyncTimer) {
-            this.clearInterval(this.cloudSyncTimer);
-            this.cloudSyncTimer = null;
-        }
+        this.cancelCloudTimer();
+        this.cloudMetadata.clear();
         this.cloudClient?.clearSession();
         this.cloudClient = null;
         this.cloudSnapshot = null;
@@ -1875,6 +1793,7 @@ class Heiko extends utils.Adapter {
             return;
         }
 
+        this.cancelCloudTimer();
         this.cloudSyncInProgress = true;
         try {
             if (!(await this.setCloudStateChangedAsync('control.status', 'synchronizing'))) {
@@ -1927,6 +1846,13 @@ class Heiko extends utils.Adapter {
             this.log.warn(`MyHeatPump cloud synchronization failed: ${logError(error)}`);
         } finally {
             this.cloudSyncInProgress = false;
+            if (!this.unloading && this.cloudClient) {
+                const seconds = Math.min(3600, Math.max(15, Number(this.config.cloudSyncIntervalSec) || 60));
+                this.cloudSyncTimer = this.setTimeout(() => {
+                    this.cloudSyncTimer = null;
+                    this.trackControlTask(this.syncCloudControl());
+                }, seconds * 1000);
+            }
         }
     }
 
@@ -1953,12 +1879,7 @@ class Heiko extends utils.Adapter {
         if (
             !(await this.setCloudStateChangedAsync(
                 'control.modeOptions',
-                JSON.stringify(
-                    snapshot.bindings.mode?.options.map((option) => ({
-                        ...option,
-                        name: bilingualCloudModeName(option.name),
-                    })) ?? [],
-                ),
+                JSON.stringify(snapshot.bindings.mode?.options ?? []),
             ))
         ) {
             return;
@@ -1993,7 +1914,7 @@ class Heiko extends utils.Adapter {
                   ? 'device offline'
                   : snapshot.deviceOnline === true
                     ? 'ready'
-                    : 'online status unknown (read-only) / Online-Status unbekannt (nur Lesen)',
+                    : 'online status unknown (read-only)',
         );
     }
 
@@ -2053,8 +1974,8 @@ class Heiko extends utils.Adapter {
             await this.rejectCloudControlWrite(
                 localId,
                 snapshot.deviceOnline === false
-                    ? 'The MyHeatPump device is offline / Das MyHeatPump-Gerät ist offline'
-                    : 'MyHeatPump online status is unknown / Der Online-Status von MyHeatPump ist unbekannt',
+                    ? 'The MyHeatPump device is offline'
+                    : 'MyHeatPump online status is unknown',
             );
             return;
         }
@@ -2201,7 +2122,7 @@ class Heiko extends utils.Adapter {
         }
 
         const labels = localizedName(localId, localId);
-        const numeric = normalizeControlNumber(value, `${labels.en} / ${labels.de}`);
+        const numeric = normalizeControlNumber(value, labels.en);
 
         if (localId === 'control.mode') {
             const mode = snapshot.bindings.mode;
@@ -2215,14 +2136,10 @@ class Heiko extends utils.Adapter {
             throw new Error('No verified MyHeatPump setpoint range is available');
         }
         if (numeric < binding.min) {
-            throw new Error(
-                `${labels.en} must be at least ${binding.min}${binding.unit ? ` ${binding.unit}` : ''} / ${labels.de} muss mindestens ${binding.min}${binding.unit ? ` ${binding.unit}` : ''} betragen`,
-            );
+            throw new Error(`${labels.en} must be at least ${binding.min}${binding.unit ? ` ${binding.unit}` : ''}`);
         }
         if (numeric > binding.max) {
-            throw new Error(
-                `${labels.en} must be at most ${binding.max}${binding.unit ? ` ${binding.unit}` : ''} / ${labels.de} darf höchstens ${binding.max}${binding.unit ? ` ${binding.unit}` : ''} betragen`,
-            );
+            throw new Error(`${labels.en} must be at most ${binding.max}${binding.unit ? ` ${binding.unit}` : ''}`);
         }
         return `${numeric}`;
     }
@@ -2231,8 +2148,7 @@ class Heiko extends utils.Adapter {
         if (!(await this.setCloudStateChangedAsync('control.lastResult', 'rejected'))) {
             return;
         }
-        const displayMessage = bilingualRuntimeError(message);
-        if (!(await this.setCloudStateChangedAsync('control.lastError', displayMessage))) {
+        if (!(await this.setCloudStateChangedAsync('control.lastError', message))) {
             return;
         }
         await this.restoreCloudControlState(localId);
@@ -2327,26 +2243,18 @@ class Heiko extends utils.Adapter {
             JSON.stringify(
                 Object.entries({ 0: 'Standby', ...DEFAULT_CLOUD_MODE_NAMES }).map(([value, name]) => ({
                     value: Number(value),
-                    name: bilingualCloudModeName(name),
+                    name,
                 })),
             ),
         );
     }
 
     private async applyCloudControlObjectMetadata(snapshot: CloudControlSnapshot): Promise<void> {
-        const modeStates = Object.fromEntries(
-            (snapshot.bindings.mode?.options ?? []).map((option) => [
-                option.value,
-                bilingualCloudModeName(option.name),
-            ]),
+        const states = Object.fromEntries(
+            (snapshot.bindings.mode?.options ?? []).map((option) => [option.value, option.name]),
         );
-        modeStates[0] = 'Standby';
-        if (Object.keys(modeStates).length > 0) {
-            if (this.unloading) {
-                return;
-            }
-            await this.extendObjectAsync('control.mode', { common: { states: polishStates(modeStates) } });
-        }
+        states[0] = 'Standby';
+        await this.updateCloudMetadata('control.mode', { states });
 
         for (const [id, binding] of [
             ['control.heatingSetpoint', snapshot.bindings.heatingSetpoint],
@@ -2359,14 +2267,31 @@ class Heiko extends utils.Adapter {
             if (this.unloading) {
                 return;
             }
-            await this.extendObjectAsync(id, {
-                common: {
-                    ...(binding.min !== undefined ? { min: binding.min } : {}),
-                    ...(binding.max !== undefined ? { max: binding.max } : {}),
-                    ...(binding.unit ? { unit: binding.unit } : {}),
-                },
+            await this.updateCloudMetadata(id, {
+                ...(binding.min !== undefined ? { min: binding.min } : {}),
+                ...(binding.max !== undefined ? { max: binding.max } : {}),
+                ...(binding.unit ? { unit: binding.unit } : {}),
             });
         }
+    }
+
+    private async updateCloudMetadata(id: string, common: Partial<ioBroker.StateCommon>): Promise<void> {
+        if (this.unloading || !Object.keys(common).length || isDeepStrictEqual(this.cloudMetadata.get(id), common)) {
+            return;
+        }
+        const object = await this.getObjectAsync(id);
+        if (this.unloading || object?.type !== 'state') {
+            return;
+        }
+        const current = object.common;
+        if (
+            Object.entries(common).some(
+                ([key, value]) => !isDeepStrictEqual(current[key as keyof ioBroker.StateCommon], value),
+            )
+        ) {
+            await this.extendObjectAsync(id, { common });
+        }
+        this.cloudMetadata.set(id, common);
     }
 
     private async restoreCloudCmd05History(): Promise<void> {
@@ -2513,7 +2438,7 @@ class Heiko extends utils.Adapter {
         if (!session?.unitSocket.writable) {
             await this.setCommandError(
                 this.sessions.size > 1
-                    ? 'Raw hex commands require exactly one active W600 connection / Rohdatenbefehle erfordern genau eine aktive W600-Verbindung'
+                    ? 'Raw hex commands require exactly one active W600 connection'
                     : 'No active W600 connection for raw hex command',
             );
             return;
@@ -2624,9 +2549,7 @@ class Heiko extends utils.Adapter {
             throw new Error('No verified W600 frame context is available');
         }
         if (!currentMn.equals(expectedMn)) {
-            throw new Error(
-                'W600 connection or frame context changed while cached data was being validated / Die W600-Verbindung oder der Frame-Kontext hat sich während der Prüfung zwischengespeicherter Daten geändert',
-            );
+            throw new Error('W600 connection or frame context changed while cached data was being validated');
         }
     }
 
@@ -2641,11 +2564,15 @@ class Heiko extends utils.Adapter {
             await this.setCommandError(`Unsupported command ${commandLine}`);
             return;
         }
+        if ((commandCode === 0x08 || commandCode === 0x09) && this.config.allowReservedCommands !== true) {
+            await this.setCommandError('Undocumented commands 08 and 09 are disabled in adapter settings');
+            return;
+        }
         const session = this.uniqueSession();
         if (!session?.unitSocket.writable) {
             await this.setCommandError(
                 this.sessions.size > 1
-                    ? 'Adapter control commands require exactly one active W600 connection / Adapter-Steuerbefehle erfordern genau eine aktive W600-Verbindung'
+                    ? 'Adapter control commands require exactly one active W600 connection'
                     : 'No active W600 connection for command',
             );
             return;
@@ -2802,7 +2729,7 @@ class Heiko extends utils.Adapter {
             { protocolCommand: 'CMD01', parameter: 'par01', mappingConfidence: 'verified-live' },
         );
         await this.extendObjectAsync('status.activeFunctionCode', {
-            common: { states: polishStates({ 0: 'Inaktiv / Inactive', 2: 'Heizen / Heating', 3: 'Kühlen / Cooling' }) },
+            common: { states: { 0: 'Inactive', 2: 'Heating', 3: 'Cooling' } },
         });
         await this.ensureNumberState(
             'status.effectiveFlowSetpoint',
@@ -2944,7 +2871,7 @@ class Heiko extends utils.Adapter {
             }
             if (field.states) {
                 await this.extendObjectAsync(stateId, {
-                    common: { states: field.states ? polishStates(field.states) : undefined },
+                    common: { states: englishOptions(field.states) },
                     native: {
                         protocolCommand: 'CMD02',
                         floatIndex: field.index,
@@ -3137,14 +3064,7 @@ class Heiko extends utils.Adapter {
                 role: 'level',
                 read: true,
                 write: true,
-                states: polishStates(
-                    Object.fromEntries(
-                        Object.entries({ 0: 'Standby', ...DEFAULT_CLOUD_MODE_NAMES }).map(([value, name]) => [
-                            value,
-                            bilingualCloudModeName(name),
-                        ]),
-                    ),
-                ),
+                states: { 0: 'Standby', ...DEFAULT_CLOUD_MODE_NAMES },
                 desc: localizedDescription('control.mode'),
             },
             native: {
@@ -3520,7 +3440,7 @@ class Heiko extends utils.Adapter {
             common.min = definition.min;
             common.max = definition.max;
             common.step = definition.integer ? 1 : undefined;
-            common.states = definition.states ? polishStates(definition.states) : undefined;
+            common.states = definition.states ? englishOptions(definition.states) : undefined;
         }
 
         await this.extendObjectAsync(
@@ -3693,9 +3613,8 @@ class Heiko extends utils.Adapter {
     }
 
     private async setCommandError(message: string): Promise<void> {
-        const displayMessage = bilingualRuntimeError(message);
-        await this.setStateChangedAsync('command.lastError', displayMessage, true);
-        await this.setStateChangedAsync('info.lastError', displayMessage, true);
+        await this.setStateChangedAsync('command.lastError', message, true);
+        await this.setStateChangedAsync('info.lastError', message, true);
         this.log.warn(logError(message));
     }
 
@@ -3708,7 +3627,7 @@ class Heiko extends utils.Adapter {
         } else {
             message = JSON.stringify(error) ?? Object.prototype.toString.call(error);
         }
-        return bilingualRuntimeError(message);
+        return message;
     }
 }
 

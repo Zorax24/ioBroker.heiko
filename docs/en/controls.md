@@ -35,7 +35,7 @@ A direct write is confirmed only by a complete, CRC-valid CMD02 value matching t
 
 `confirmedSettings.*` maps 128 named settings-page fields to CMD02 positions; 125 are writable, while `par2`, `par3`, and `par138` are read-only version fields. The catalog validates each write's numeric minimum/maximum, integer requirement, boolean value, or select option before creating CMD05.
 
-Expert writes use a six-byte parameter payload (`uint16le(index)` followed by `float32le(value)`) and wait up to 12 seconds for a matching CMD02 readback on the same session. Use exact `confirmedSettings.*` object paths from the object tree or [MAPPING.md](../../MAPPING.md). Do not guess `parN` IDs, bypass catalog constraints with raw hex, or copy limits from another model/controller. Unmatched and unnamed fields remain non-writable.
+Expert writes use a six-byte parameter payload (`uint16le(index)` followed by `float32le(value)`) and wait up to 12 seconds for a matching CMD02 readback on the same session. Use exact `confirmedSettings.*` object paths from the object tree or [MAPPING.md](MAPPING.md). Do not guess `parN` IDs, bypass catalog constraints with raw hex, or copy limits from another model/controller. Unmatched and unnamed fields remain non-writable.
 
 Both direct and expert writes are disabled by default. Their local protocol behavior was covered by software integration tests; operation on a particular heat pump has not been physically tested. Review the target device, value, mode, fresh readback, and independent safeguards before enabling them.
 
@@ -67,8 +67,8 @@ The default refresh interval is 60 seconds and is clamped to 15-3600 seconds. Ne
 | `command.ackSetparams` | `0x04` | Acknowledge CMD02 settings data |
 | `command.requestRealtime` | `0x06` | Request realtime data |
 | `command.requestSetparams` | `0x07` | Request settings data |
-| `command.reserved08` | `0x08` | Reserved; semantics not asserted |
-| `command.reserved09` | `0x09` | Reserved; semantics not asserted |
+| `command.reserved08` | `0x08` | Disabled unless explicitly enabled via `allowReservedCommands` |
+| `command.reserved09` | `0x09` | Disabled unless explicitly enabled via `allowReservedCommands` |
 | `command.republishCachedData` | - | Republish cached CMD01 and CMD02 frames to MyHeatPump |
 
 `command.republishCachedData` reads retained `frames.cmd_01` and `frames.cmd_02`; it requires `retainRawFrames=true`, complete CRC-valid cached frames, exactly one active W600 session, an active upstream, and a matching current module context. The frames may be old and do not represent a fresh sample. The command cannot work while raw-frame retention is disabled.
@@ -77,4 +77,4 @@ The default refresh interval is 60 seconds and is clamped to 15-3600 seconds. Ne
 
 `upstreamEnabled` defaults to false and `autoAckWithoutUpstream` to false. With auto-ACK explicitly enabled, valid CMD01/CMD02 frames are acknowledged locally when the upstream is unavailable, including deliberate disablement and outage. The local tests also cover bridge stream pause/resume and recovery. These ACKs do not provide MyHeatPump cloud/app control.
 
-Adapter-generated validation messages are bilingual. Operating-system and vendor/cloud error details are preserved verbatim and may remain in their original language.
+Adapter-generated validation messages are in English. Operating-system and vendor/cloud error details are preserved verbatim and may remain in their original language.

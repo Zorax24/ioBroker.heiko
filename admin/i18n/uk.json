@@ -23,5 +23,8 @@
     "cloudUsername": "Ім’я користувача MyHeatPump",
     "cloudPassword": "Пароль MyHeatPump",
     "cloudDeviceIdentifier": "MAC-адреса W600, серійний номер пристрою або хмарний ID (порожнє поле = автоматично)",
-    "cloudSyncIntervalSec": "Інтервал оновлення хмарних даних у секундах"
+    "cloudSyncIntervalSec": "Інтервал оновлення хмарних даних у секундах",
+    "allowedSourceIp": "Дозволена IP-адреса джерела W600 (порожнє поле для всіх)",
+    "allowSecondClient": "Дозволити другий клієнт W600 (два з’єднання блокують локальний запис)",
+    "allowReservedCommands": "Дозволити недокументовані команди 08 і 09 (ризик небажаних дій)"
 }

@@ -29,11 +29,13 @@ Odczytuj lokalnie w ioBroker temperatury, częstotliwość pracy sprężarki i s
 
 Przed włączeniem zapisu przeczytaj [zasady sterowania](guide.md#dane-i-sterowanie). Zmianę potwierdza dopiero ponowny odczyt nowej wartości ze sterownika.
 
-**Aktualizacja do 0.15.0** · Najpierw wykonaj kopię zapasową ioBroker. Zmień `Einstellungen.*` na `confirmedSettings.*` w skryptach, aliasach i panelach zgodnie z [tabelą identyfikatorów](../en/migration.md).
+**Od 0.16.0** · Domyślnie dozwolone jest jedno połączenie W600. Wpisz pojedynczy adres IPv4 lub IPv6 w `allowedSourceIp`, aby ograniczyć dostęp. Puste pole zezwala na każdy adres. Nieprawidłowy adres uniemożliwia uruchomienie serwera TCP. Włącz `allowSecondClient` tylko do monitorowania z dwoma klientami. Dwa połączenia blokują lokalny zapis. Pozostaw `allowReservedCommands` wyłączone. Działanie poleceń 08 i 09 nie jest udokumentowane.
+
+**Aktualizacja do 0.15.0+** · Najpierw wykonaj kopię zapasową ioBroker. Zmień `Einstellungen.*` na `confirmedSettings.*` w skryptach, aliasach i panelach zgodnie z [tabelą identyfikatorów](../en/migration.md).
 
 ## Dokumentacja i pomoc
 
-[Konfiguracja i zrzuty ekranu](guide.md) · [Rozwiązywanie problemów](guide.md#rozwiązywanie-problemów) · [Mapa danych](../../MAPPING.md) · [Wyniki testów](../en/validation.md)
+[Konfiguracja i zrzuty ekranu](guide.md) · [Rozwiązywanie problemów](guide.md#rozwiązywanie-problemów) · [Mapa danych](../en/MAPPING.md) · [Wyniki testów](../en/validation.md)
 
 Przed [zgłoszeniem problemu](https://github.com/Zorax24/ioBroker.heiko/issues) usuń identyfikatory urządzeń, adresy i prywatne odczyty.
 

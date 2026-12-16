@@ -35,7 +35,7 @@ Ein Direktzugriff gilt erst als bestätigt, wenn nach dem Schreibbefehl auf ders
 
 `confirmedSettings.*` ordnet 128 benannte Formularfelder CMD02-Positionen zu; 125 sind schreibbar, `par2`, `par3` und `par138` sind schreibgeschützte Versionsfelder. Der Katalog prüft vor CMD05 numerische Minima/Maxima, Ganzzahligkeit, Boolean-Werte oder Auswahloptionen.
 
-Expertenzugriffe verwenden ein sechs Byte langes Parameter-Payload (`uint16le(index)`, danach `float32le(value)`) und warten bis zu 12 Sekunden auf ein passendes CMD02-Readback derselben Sitzung. Exakte `confirmedSettings.*`-Pfade aus dem Objektbaum oder [MAPPING.md](../../MAPPING.md) nutzen. Keine `parN`-IDs erraten, Kataloggrenzen nicht durch Raw-Hex umgehen und keine Grenzen eines anderen Modells/Reglers übernehmen. Nicht zugeordnete oder unbenannte Felder bleiben schreibgeschützt.
+Expertenzugriffe verwenden ein sechs Byte langes Parameter-Payload (`uint16le(index)`, danach `float32le(value)`) und warten bis zu 12 Sekunden auf ein passendes CMD02-Readback derselben Sitzung. Exakte `confirmedSettings.*`-Pfade aus dem Objektbaum oder [MAPPING.md](../en/MAPPING.md) nutzen. Keine `parN`-IDs erraten, Kataloggrenzen nicht durch Raw-Hex umgehen und keine Grenzen eines anderen Modells/Reglers übernehmen. Nicht zugeordnete oder unbenannte Felder bleiben schreibgeschützt.
 
 Direkte und Experten-Schreibzugriffe sind standardmäßig deaktiviert. Ihr lokales Protokollverhalten wurde in Software-Integrationstests geprüft; der Betrieb an einer konkreten Wärmepumpe wurde nicht physisch getestet. Zielgerät, Wert, Betriebsart, frisches Readback und unabhängige Schutzmaßnahmen vor einer Aktivierung prüfen.
 
@@ -67,8 +67,8 @@ Das Standardintervall beträgt 60 Sekunden und ist auf 15-3600 Sekunden begrenzt
 | `command.ackSetparams` | `0x04` | CMD02-Einstellungen bestätigen |
 | `command.requestRealtime` | `0x06` | Echtzeitdaten anfordern |
 | `command.requestSetparams` | `0x07` | Einstellungen anfordern |
-| `command.reserved08` | `0x08` | Reserviert; Bedeutung nicht behauptet |
-| `command.reserved09` | `0x09` | Reserviert; Bedeutung nicht behauptet |
+| `command.reserved08` | `0x08` | Standardmäßig gesperrt, Freigabe über `allowReservedCommands` |
+| `command.reserved09` | `0x09` | Standardmäßig gesperrt, Freigabe über `allowReservedCommands` |
 | `command.republishCachedData` | - | Zwischengespeicherte CMD01-/CMD02-Frames an MyHeatPump erneut senden |
 
 `command.republishCachedData` liest die gespeicherten `frames.cmd_01` und `frames.cmd_02`. Voraussetzung sind `retainRawFrames=true`, vollständige CRC-gültige Frames im Cache, genau eine aktive W600-Sitzung, ein aktiver Upstream und passender aktueller Modulkontext. Die Frames können alt sein und sind keine frische Messung. Bei deaktivierter Rohframe-Aufbewahrung funktioniert dieser Befehl nicht.
@@ -77,4 +77,4 @@ Das Standardintervall beträgt 60 Sekunden und ist auf 15-3600 Sekunden begrenzt
 
 `upstreamEnabled` ist standardmäßig false und `autoAckWithoutUpstream` false. Bei ausdrücklich aktiviertem Auto-ACK bestätigt der Adapter gültige CMD01-/CMD02-Frames lokal, wenn der Upstream nicht verfügbar ist, sowohl bei absichtlicher Deaktivierung als auch bei einem Ausfall. Die lokalen Tests decken auch Bridge-Pause/Fortsetzen und Wiederherstellung ab. Lokale ACKs stellen keine MyHeatPump-Cloud-/App-Steuerung bereit.
 
-Ein Teil der vom Adapter erzeugten Validierungsmeldungen ist zweisprachig. Betriebssystem- und Hersteller-/Cloud-Fehlerdetails bleiben im Originaltext und können eine andere Sprache verwenden.
+Die Validierungsmeldungen des Adapters sind auf Englisch. Betriebssystem- und Hersteller-/Cloud-Fehlerdetails bleiben im Originaltext und können eine andere Sprache verwenden.

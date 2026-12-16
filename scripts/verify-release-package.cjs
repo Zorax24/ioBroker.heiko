@@ -67,7 +67,7 @@ for (const required of [
     'package/docs/pl/guide.md',
     'package/admin/i18n/pl.json',
     'package/build/lib/polish.js',
-    'package/MAPPING.md',
+    'package/docs/en/MAPPING.md',
     'package/CHANGELOG_OLD.md',
     'package/LICENSE',
     'package/THIRD_PARTY_NOTICES.md',

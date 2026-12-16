@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "heiko",
-        "version": "0.15.0",
+        "version": "0.16.0",
         "news": {
+            "0.16.0": {
+                "en": "One W600 client by default. Second client and undocumented commands require explicit approval. Adds a source IP filter and improves cloud polling.",
+                "de": "Standardmäßig ein W600-Client. Zweiten Client und undokumentierte Befehle bei Bedarf separat freigeben. Neu sind ein Quell-IP-Filter und verbesserte Cloud-Abfragen.",
+                "pl": "Domyślnie jeden klient W600. Drugi klient i nieudokumentowane polecenia wymagają osobnej zgody. Dodano filtr adresu IP i usprawniono odpytywanie chmury.",
+                "es": "Un cliente W600 por defecto. El segundo cliente y los comandos no documentados requieren autorización. Se añade un filtro de IP y se mejoran las consultas a la nube.",
+                "fr": "Un seul client W600 par défaut. Le second client et les commandes non documentées nécessitent une autorisation explicite. Ajout du filtrage IP et amélioration des requêtes cloud.",
+                "it": "Un client W600 per impostazione predefinita. Il secondo client e i comandi non documentati richiedono un’autorizzazione esplicita. Aggiunto un filtro IP e migliorate le richieste al cloud.",
+                "nl": "Standaard één W600-client. De tweede client en ongedocumenteerde opdrachten vereisen expliciete toestemming. IP-filter toegevoegd en cloudcontroles verbeterd.",
+                "pt": "Um cliente W600 por padrão. O segundo cliente e os comandos não documentados exigem autorização explícita. Novo filtro de IP e consultas à nuvem melhoradas.",
+                "ru": "По умолчанию один клиент W600. Для второго клиента и недокументированных команд нужно отдельное разрешение. Добавлен фильтр IP и улучшен опрос облака.",
+                "uk": "Типово один клієнт W600. Другий клієнт і недокументовані команди потребують окремого дозволу. Додано IP-фільтр і покращено опитування хмари.",
+                "zh-cn": "默认仅允许一个 W600 客户端。第二个客户端和未记录的命令需要单独启用。新增源 IP 过滤并改进云端轮询。"
+            },
             "0.15.0": {
                 "en": "Settings move to confirmedSettings.*. Back up ioBroker and update scripts, aliases and dashboards. Confirmed values and custom settings are migrated.",
                 "de": "Die Einstellungen wechseln zu confirmedSettings.*. Bitte ioBroker sichern und Skripte, Aliase und Visualisierungen anpassen. Bestätigte Werte und benutzerdefinierte Einstellungen werden übernommen.",
@@ -139,7 +152,8 @@
                 "admin": ">=7.6.20"
             }
         ],
-        "nogit": true
+        "nogit": true,
+        "declareUsedResources": true
     },
     "protectedNative": [
         "cloudPassword"
@@ -169,7 +183,10 @@
         "cloudDeviceIdentifier": "",
         "cloudSyncIntervalSec": 60,
         "bind": "0.0.0.0",
-        "port": 8899
+        "port": 8899,
+        "allowedSourceIp": "",
+        "allowSecondClient": false,
+        "allowReservedCommands": false
     },
     "objects": [],
     "instanceObjects": []

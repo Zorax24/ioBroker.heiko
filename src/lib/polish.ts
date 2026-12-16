@@ -456,17 +456,6 @@ export function polishText(english: string): string {
     return polishDescription(english) ?? english;
 }
 
-export function polishStates<T extends string | number>(states: Record<T, string>): Record<T, string> {
-    return Object.fromEntries(
-        Object.entries(states).map(([key, value]) => {
-            const label = value as string;
-            const english = label.includes(' / ') ? label.slice(label.indexOf(' / ') + 3) : label;
-            const polish = polishText(english);
-            return [key, polish === english && !TEXT[english] ? label : `${label} / ${polish}`];
-        }),
-    ) as Record<T, string>;
-}
-
 function polishDescription(english: string): string | undefined {
     let generated = /^Adapter (state|channel) for (.+)\.$/.exec(english);
     if (generated) {

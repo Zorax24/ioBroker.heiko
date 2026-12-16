@@ -29,17 +29,26 @@ Monitor your [HEIKO](https://heiko.pl/) heat pump locally in ioBroker. The **USR
 
 Check [control limits](docs/en/controls.md) before enabling writes. Wait for a fresh matching readback before treating a change as successful.
 
-**Upgrading to 0.15.0** · Back up ioBroker first. Update scripts, aliases and dashboards from `Einstellungen.*` to `confirmedSettings.*` using the [ID table](docs/en/migration.md).
+**Since 0.16.0** · One W600 connection is accepted by default. Set `allowedSourceIp` to a single IPv4 or IPv6 address to restrict access. An empty field allows any address. An invalid address prevents startup of the listener. Enable `allowSecondClient` only for two-client monitoring. Two active clients disable local writes. Leave `allowReservedCommands` off. Commands 08 and 09 have undocumented effects.
+
+**Upgrading to 0.15.0+** · Back up ioBroker first. Update scripts, aliases and dashboards from `Einstellungen.*` to `confirmedSettings.*` using the [ID table](docs/en/migration.md).
 
 ## Guides and support
 
-[Setup and screenshots](docs/en/guide.md) · [Installation, troubleshooting and rollback](docs/en/operations.md) · [State mapping](MAPPING.md) · [Test results](docs/en/validation.md)
+[Setup and screenshots](docs/en/guide.md) · [Installation, troubleshooting and rollback](docs/en/operations.md) · [State mapping](docs/en/MAPPING.md) · [Test results](docs/en/validation.md)
 
 Remove device IDs, addresses and private readings before [reporting an issue](https://github.com/Zorax24/ioBroker.heiko/issues).
 
 Independent community project developed with AI assistance. [Home Assistant integration](https://github.com/Zorax24/home-assistant-heiko)
 
 ## Changelog
+
+### 0.16.0 (2026-12-16)
+
+- Accept one W600 client by default. Allow an optional second client and restrict connections to a configured source IP. Undocumented commands 08 and 09 now require separate opt-in.
+- Register the listening TCP port on supported controllers. Schedule cloud polls after completion and skip unchanged object metadata.
+- Use English option labels and adapter messages. Mark heater runtimes with the ioBroker minute unit m. State IDs and numeric values stay unchanged.
+- Move the protocol mapping to docs/en and update the setup guides.
 
 ### 0.15.0 (2026-12-16)
 
@@ -81,6 +90,6 @@ Independent community project developed with AI assistance. [Home Assistant inte
 
 [MIT License](LICENSE)
 
-Copyright (c) 2026 Zorax <zorax245@gmail.com>
+Copyright (c) 2026 Zorax24 <zorax245@gmail.com>
 
 [Third-party notices](THIRD_PARTY_NOTICES.md)

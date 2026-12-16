@@ -35,6 +35,26 @@
             "lg": 4,
             "xl": 4
         },
+        "allowedSourceIp": {
+            "type": "text",
+            "label": "allowedSourceIp",
+            "newLine": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "allowSecondClient": {
+            "type": "checkbox",
+            "label": "allowSecondClient",
+            "newLine": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
         "upstreamEnabled": {
             "type": "checkbox",
             "label": "upstreamEnabled",
@@ -117,6 +137,16 @@
         "controlEnabled": {
             "type": "checkbox",
             "label": "controlEnabled",
+            "newLine": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "allowReservedCommands": {
+            "type": "checkbox",
+            "label": "allowReservedCommands",
             "newLine": true,
             "xs": 12,
             "sm": 12,

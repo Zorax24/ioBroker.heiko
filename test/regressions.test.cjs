@@ -15,7 +15,7 @@ const {
 } = require('../build/lib/parameter-catalog.js');
 const { OBJECT_LOCALIZATION } = require('../build/lib/object-localization.js');
 const { REALTIME_FIELDS, SETTINGS_FIELDS } = require('../build/lib/definition.js');
-const { polishText, polishStates } = require('../build/lib/polish.js');
+const { polishText } = require('../build/lib/polish.js');
 const {
     corruptCrc,
     makeCommandFrame,
@@ -61,16 +61,6 @@ describe('offline regressions', () => {
         ];
         for (const english of texts) {
             assert.notEqual(polishText(english), english, `missing Polish translation: ${english}`);
-        }
-        for (const definition of PARAMETER_DEFINITIONS.filter((field) => field.states)) {
-            const translated = polishStates(definition.states);
-            assert.deepEqual(Object.keys(translated), Object.keys(definition.states), 'numeric option IDs stay stable');
-            for (const [key, label] of Object.entries(definition.states)) {
-                assert.ok(translated[key].startsWith(label), 'existing German/English options stay intact');
-                if (!/min\.$/.test(label)) {
-                    assert.notEqual(translated[key], label, `missing Polish option: ${label}`);
-                }
-            }
         }
         const fs = require('node:fs');
         const en = JSON.parse(fs.readFileSync(path.join(__dirname, '../admin/i18n/en.json'), 'utf8'));
@@ -204,5 +194,186 @@ describe('offline regressions', () => {
         `;
         const output = execFileSync(process.execPath, ['-e', probe], { encoding: 'utf8' });
         assert.equal(output, 'guard-probe-ok');
+    });
+});
+
+// Load the compiled entry with a minimal adapter base. No real controller or device is contacted.
+describe('listener and polling safeguards', () => {
+    const { EventEmitter, once } = require('node:events');
+    const net = require('node:net');
+    const { reserveLoopbackPort } = require('./helpers/offline-w600.cjs');
+    let create;
+    before(() => {
+        const core = require.resolve('@iobroker/adapter-core');
+        const entry = require.resolve('../build/main.js');
+        const oldCore = require.cache[core];
+        const oldEntry = require.cache[entry];
+        try {
+            require.cache[core] = { loaded: true, exports: { Adapter: EventEmitter } };
+            delete require.cache[entry];
+            create = require(entry);
+        } finally {
+            if (oldCore) {
+                require.cache[core] = oldCore;
+            } else {
+                delete require.cache[core];
+            }
+            if (oldEntry) {
+                require.cache[entry] = oldEntry;
+            } else {
+                delete require.cache[entry];
+            }
+        }
+    });
+    let adapter;
+    beforeEach(() => {
+        adapter = create();
+        adapter.config = { bind: '127.0.0.1', controlEnabled: true };
+        adapter.log = { warn() {}, info() {}, error() {} };
+        adapter.setStateChangedAsync = async () => {};
+    });
+    afterEach(() => adapter.stopBridge());
+
+    it('declares the actual port only after listen and survives a rejected registration', async () => {
+        assert.equal(require('../io-package.json').common.declareUsedResources, true);
+        const port = (adapter.config.port = await reserveLoopbackPort());
+        const calls = [];
+        adapter.registerUsedResource = async (...args) => {
+            calls.push([adapter.bridgeServer.listening, ...args]);
+            throw new Error('registry unavailable');
+        };
+        let warning;
+        adapter.log.warn = (message) => {
+            warning = message;
+        };
+        adapter.startBridge();
+        assert.equal(calls.length, 0);
+        await once(adapter.bridgeServer, 'listening');
+        await Promise.all(adapter.controlTasks);
+        assert.deepEqual(calls, [[true, 'tcpPort', { port, bind: '127.0.0.1' }]]);
+        assert.match(warning, /registry unavailable/);
+        assert.ok(adapter.bridgeServer.listening);
+        assert.equal(adapter.bridgeServer.maxConnections, 1);
+    });
+
+    it('works on older controllers and fails closed on malformed source IPs', async () => {
+        await adapter.registerListener(8899, '127.0.0.1');
+        adapter.config.allowedSourceIp = 'invalid';
+        adapter.startBridge();
+        assert.ok(!adapter.bridgeServer);
+    });
+
+    it('rejects a disallowed loopback address before creating a session', async () => {
+        const port = (adapter.config.port = await reserveLoopbackPort());
+        adapter.config.allowedSourceIp = '127.0.0.2';
+        let accepted = false;
+        adapter.handleUnitConnection = (socket) => {
+            accepted = true;
+            socket.destroy();
+        };
+        adapter.startBridge();
+        await once(adapter.bridgeServer, 'listening');
+        const socket = net.connect(port, '127.0.0.1');
+        try {
+            await new Promise((resolve, reject) => {
+                socket.once('close', resolve);
+                socket.once('error', (error) => {
+                    if (error.code !== 'ECONNRESET') {
+                        reject(error);
+                    }
+                });
+            });
+            assert.equal(accepted, false);
+        } finally {
+            socket.destroy();
+        }
+    });
+
+    it('blocks both undocumented commands unless explicitly enabled', async () => {
+        const errors = [];
+        adapter.setCommandError = async (message) => errors.push(message);
+        for (const id of ['08', '09']) {
+            await adapter.runControlCommand(`reserved${id}`, `reserved_${id}`);
+            assert.match(errors.at(-1), /Undocumented commands/);
+        }
+        adapter.config.allowReservedCommands = true;
+        await adapter.runControlCommand('reserved08', 'reserved_08');
+        assert.match(errors.at(-1), /No active W600/);
+        adapter.config.controlEnabled = false;
+        await adapter.runControlCommand('reserved09', 'reserved_09');
+        assert.match(errors.at(-1), /Adapter commands are disabled/);
+    });
+
+    it('skips unchanged metadata, retries failed writes and updates only the changed object', async () => {
+        const writes = [];
+        const snapshot = {
+            bindings: {
+                mode: { options: [{ value: 1, name: 'Heating' }] },
+                heatingSetpoint: { min: 20, max: 50, unit: '°C' },
+                coolingSetpoint: {},
+            },
+        };
+        adapter.getObjectAsync = async (id) => ({
+            type: 'state',
+            common:
+                id === 'control.mode'
+                    ? { states: { 0: 'Standby', 1: 'Heating' } }
+                    : { min: 20, max: 50, unit: '°C', custom: { history: true } },
+        });
+        adapter.extendObjectAsync = async (...args) => {
+            writes.push(args);
+        };
+        await adapter.applyCloudControlObjectMetadata(snapshot);
+        assert.equal(writes.length, 0);
+        snapshot.bindings.heatingSetpoint.max = 51;
+        const write = adapter.extendObjectAsync;
+        adapter.extendObjectAsync = async () => {
+            throw new Error('offline');
+        };
+        await assert.rejects(adapter.applyCloudControlObjectMetadata(snapshot), /offline/);
+        adapter.extendObjectAsync = write;
+        await adapter.applyCloudControlObjectMetadata(snapshot);
+        await adapter.applyCloudControlObjectMetadata(structuredClone(snapshot));
+        assert.deepEqual(writes, [['control.heatingSetpoint', { common: { min: 20, max: 51, unit: '°C' } }]]);
+    });
+
+    it('waits for completion, serializes manual syncs and cancels polling on unload', async () => {
+        Object.assign(adapter.config, { cloudControlEnabled: true, cloudSyncIntervalSec: 1 });
+        const timers = new Set();
+        adapter.setTimeout = (fn, delay) => {
+            timers.add(fn);
+            assert.equal(delay, 15000);
+            return fn;
+        };
+        adapter.clearTimeout = (id) => timers.delete(id);
+        const slow = Promise.withResolvers();
+        let calls = 0;
+        adapter.resolveCloudDeviceSelector = () => 'fixture';
+        adapter.cloudClient = {
+            discoverControl: () => {
+                calls++;
+                return slow.promise;
+            },
+            clearSession() {},
+        };
+        adapter.applyCloudControlSnapshot = async () => {};
+        adapter.updateCloudWriteReadiness = async () => {};
+        adapter.clearCloudControlValues = async () => {};
+        const running = adapter.syncCloudControl();
+        await adapter.syncCloudControl();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(calls, 1);
+        assert.equal(timers.size, 0);
+        slow.resolve({});
+        await running;
+        assert.equal(timers.size, 1);
+        adapter.cloudClient.discoverControl = async () => {
+            throw new Error('offline');
+        };
+        await adapter.syncCloudControl();
+        assert.equal(timers.size, 1);
+        adapter.unloading = true;
+        adapter.stopCloudControl();
+        assert.equal(timers.size, 0);
     });
 });

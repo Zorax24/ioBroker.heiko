@@ -346,7 +346,7 @@ const realtimeMappings: RealtimeFieldDefinition[] = [
         'AH Laufzeit',
         'Offizielle Laufzeit der elektrischen Zusatzheizung AH.',
         'value.interval',
-        'min',
+        'm',
     ),
     realtime(
         41,
@@ -354,7 +354,7 @@ const realtimeMappings: RealtimeFieldDefinition[] = [
         'HBH Laufzeit',
         'Offizielle Laufzeit der Zusatzwärmequelle Heizen HBH.',
         'value.interval',
-        'min',
+        'm',
     ),
     realtime(
         42,
@@ -362,7 +362,7 @@ const realtimeMappings: RealtimeFieldDefinition[] = [
         'HWTBH Laufzeit',
         'Offizielle Laufzeit der Zusatzwärmequelle Brauchwasser HWTBH.',
         'value.interval',
-        'min',
+        'm',
     ),
 ];
 

@@ -23,5 +23,8 @@
     "cloudUsername": "Nom d’utilisateur MyHeatPump",
     "cloudPassword": "Mot de passe MyHeatPump",
     "cloudDeviceIdentifier": "Adresse MAC du W600, numéro de série de l’appareil ou identifiant cloud (vide = automatique)",
-    "cloudSyncIntervalSec": "Intervalle d’actualisation du cloud en secondes"
+    "cloudSyncIntervalSec": "Intervalle d’actualisation du cloud en secondes",
+    "allowedSourceIp": "IP source W600 autorisée (vide pour toutes)",
+    "allowSecondClient": "Autoriser un second client W600 (deux connexions bloquent les écritures locales)",
+    "allowReservedCommands": "Autoriser les commandes non documentées 08 et 09 (risque d’action involontaire)"
 }

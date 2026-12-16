@@ -49,7 +49,7 @@ export const PARAMETER_BY_SETTING_INDEX = new Map(
 );
 
 export function normalizeConfirmedParameterValue(definition: ConfirmedParameterDefinition, value: unknown): number {
-    const fieldLabel = `${definition.name} / ${definition.nameEn}`;
+    const fieldLabel = definition.nameEn;
     if (definition.type === 'boolean') {
         if (value === true || value === 1 || value === '1' || value === 'true') {
             return 1;
@@ -57,34 +57,30 @@ export function normalizeConfirmedParameterValue(definition: ConfirmedParameterD
         if (value === false || value === 0 || value === '0' || value === 'false') {
             return 0;
         }
-        throw new Error(`${fieldLabel}: must be true or false / muss true oder false sein`);
+        throw new Error(`${fieldLabel}: must be true or false`);
     }
 
     if (
         (typeof value !== 'number' && typeof value !== 'string') ||
         (typeof value === 'string' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))
     ) {
-        throw new Error(`${fieldLabel}: requires a numeric value / benötigt einen Zahlenwert`);
+        throw new Error(`${fieldLabel}: requires a numeric value`);
     }
     const numeric = typeof value === 'number' ? value : Number(value.trim());
     if (!Number.isFinite(numeric)) {
-        throw new Error(`${fieldLabel}: requires a numeric value / benötigt einen Zahlenwert`);
+        throw new Error(`${fieldLabel}: requires a numeric value`);
     }
     if (definition.integer && !Number.isInteger(numeric)) {
-        throw new Error(`${fieldLabel}: only accepts whole numbers / akzeptiert nur ganze Zahlen`);
+        throw new Error(`${fieldLabel}: only accepts whole numbers`);
     }
     if (definition.min !== undefined && numeric < definition.min) {
-        throw new Error(
-            `${fieldLabel}: must be at least ${definition.min} / muss mindestens ${definition.min} betragen`,
-        );
+        throw new Error(`${fieldLabel}: must be at least ${definition.min}`);
     }
     if (definition.max !== undefined && numeric > definition.max) {
-        throw new Error(`${fieldLabel}: must be at most ${definition.max} / darf höchstens ${definition.max} betragen`);
+        throw new Error(`${fieldLabel}: must be at most ${definition.max}`);
     }
     if (definition.pageControl === 'select' && definition.states && definition.states[String(numeric)] === undefined) {
-        throw new Error(
-            `${fieldLabel}: selection ${numeric} is not supported / Auswahl ${numeric} wird nicht unterstützt`,
-        );
+        throw new Error(`${fieldLabel}: selection ${numeric} is not supported`);
     }
     return numeric;
 }

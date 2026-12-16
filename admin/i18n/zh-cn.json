@@ -23,5 +23,8 @@
     "cloudUsername": "MyHeatPump 用户名",
     "cloudPassword": "MyHeatPump 密码",
     "cloudDeviceIdentifier": "W600 MAC 地址、设备序列号或云端 ID（留空表示自动选择）",
-    "cloudSyncIntervalSec": "云端数据刷新间隔（秒）"
+    "cloudSyncIntervalSec": "云端数据刷新间隔（秒）",
+    "allowedSourceIp": "允许的 W600 源 IP 地址（留空允许所有地址）",
+    "allowSecondClient": "允许第二个 W600 客户端（两个客户端同时连接时禁止本地写入）",
+    "allowReservedCommands": "允许使用未记录的命令 08 和 09（可能导致意外操作）"
 }

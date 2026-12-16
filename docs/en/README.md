@@ -9,4 +9,4 @@ HEIKO receives readings from the USR-W600 on your local network. MyHeatPump acce
 3. Check [controls and limits](controls.md) before enabling writes. See the [ID migration table](migration.md) before upgrading to 0.15.0.
 4. Back up the instance before updates. A missing reading is represented by an acknowledged null. The state and its history settings remain available.
 
-[Setup and screenshots](guide.md) · [Operations and rollback](operations.md) · [Test coverage](validation.md) · [Protocol mapping](../../MAPPING.md)
+[Setup and screenshots](guide.md) · [Operations and rollback](operations.md) · [Test coverage](validation.md) · [Protocol mapping](MAPPING.md)

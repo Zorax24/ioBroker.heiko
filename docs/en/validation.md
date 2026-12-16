@@ -69,6 +69,6 @@ Sources checked on 2026-09-30:
 - [ioBroker adapter repository guidance](https://github.com/ioBroker/ioBroker.repositories/blob/master/README.md).
 - [ioBroker runtime recommendations](https://raw.githubusercontent.com/ioBroker/ioBroker/master/versions.json): Node.js 22, 24, and 26 accepted; 24 recommended; npm 11 recommended.
 - [HEIKO heat-pump product information](https://heiko.pl/en/kategoria-produktu/heat-pumps/) (manufacturer product reference).
-- Protocol/catalog provenance and the limits on inferred mappings are documented in [MAPPING.md](../../MAPPING.md); manufacturer endpoint used by the bridge: `www.myheatpump.com:18899`.
+- Protocol/catalog provenance and the limits on inferred mappings are documented in [MAPPING.md](MAPPING.md); manufacturer endpoint used by the bridge: `www.myheatpump.com:18899`.
 
 The source retains its existing MIT license and required copyright notice; see [LICENSE](../../LICENSE). Manufacturer names and protocol constants identify interoperability targets and do not imply endorsement or certification.

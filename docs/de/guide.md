@@ -1,5 +1,7 @@
 # HEIKO · Einrichtung und Fehlerhilfe
 
+**Seit 0.16.0** · Standardmäßig ist eine W600-Verbindung erlaubt. Trage unter `allowedSourceIp` eine einzelne IPv4- oder IPv6-Adresse ein, um den Zugriff zu begrenzen. Ein leeres Feld erlaubt alle Adressen. Bei einer ungültigen Adresse startet der TCP-Server nicht. Aktiviere `allowSecondClient` nur zur Überwachung mit zwei Clients. Zwei aktive Verbindungen sperren lokale Schreibzugriffe. Lass `allowReservedCommands` ausgeschaltet. Die Wirkung von Befehl 08 und 09 ist unbekannt.
+
 [Schnellstart](README.md) · [English](../en/guide.md) · [Deutsch](../de/guide.md) · [Polski](../pl/guide.md)
 
 ## Bilder
@@ -112,11 +114,11 @@ Direkte Schreibzugriffe sind standardmäßig deaktiviert. Der vollständige Eins
 
 ## Updates, Sicherung und Entfernung
 
-Nutze in Skripten und Visualisierungen State-IDs statt Anzeigebezeichnungen. Die IDs sind im dokumentierten Katalogvergleich stabil; seit `0.12.0` ersetzen beschreibende deutsche Parameter-IDs die älteren `parNN`-Objekt-IDs. Prüfe bei einem Upgrade älterer Versionen Skripte, Aliase, Historien und Dashboards. Siehe [MAPPING.md](../../MAPPING.md).
+Nutze in Skripten und Visualisierungen State-IDs statt Anzeigebezeichnungen. Die IDs sind im dokumentierten Katalogvergleich stabil; seit `0.12.0` ersetzen beschreibende deutsche Parameter-IDs die älteren `parNN`-Objekt-IDs. Prüfe bei einem Upgrade älterer Versionen Skripte, Aliase, Historien und Dashboards. Siehe [MAPPING.md](../en/MAPPING.md).
 
 ### Anzeigesprache
 
-Namen, Beschreibungen und Parametergruppen sind auf Deutsch, Englisch und Polnisch hinterlegt. Die ioBroker-Admin-Sprache bestimmt die Anzeigenamen. Auf Polnisch erscheinen beispielsweise **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** und **Zadana temperatura zasilania bez krzywej grzewczej**. Auswahltexte enthalten, wo zutreffend, alle drei Sprachen. Der Adapter protokolliert auf Englisch. Fehlerzustände können Übersetzungen sowie Meldungen des Herstellers oder Betriebssystems enthalten.
+Namen, Beschreibungen und Parametergruppen sind auf Deutsch, Englisch und Polnisch hinterlegt. Die ioBroker-Admin-Sprache bestimmt die Anzeigenamen. Auf Polnisch erscheinen beispielsweise **Zadana temperatura chłodzenia**, **Częstotliwość sprężarki** und **Zadana temperatura zasilania bez krzywej grzewczej**. Auswahltexte und Adaptermeldungen sind auf Englisch. Externe Fehlertexte bleiben in ihrer Originalsprache.
 
 Beim ersten Start verschiebt HEIKO bekannte `Einstellungen.*`-Objekte nach `confirmedSettings.*` und übernimmt ihre benutzerdefinierten Einstellungen. Bestätigte Parameterwerte gelten bis zur nächsten Rückmeldung als veraltet (Qualität `0x40`). Offene Schreibbefehle werden verworfen. Alte Messreihen bleiben unter der bisherigen ID. Sichere vor dem Update Objekte, Zustände und Konfiguration. Pausiere Automationen und passe Skripte, Aliase und Visualisierungen anhand der [ID-Tabelle](../en/migration.md) an. Prüfe vor dem Wiedereinschalten die Protokolle auf Konflikte. Stelle bei einer Rückkehr zur alten Version die zugehörige Sicherung wieder her. Beide lokalen Schreibwege für die Kühltemperatur erlauben 16–24 °C in ganzen Grad.
 
@@ -142,6 +144,6 @@ Neue Instanzen speichern standardmäßig keine Rohframes. `retainRawFrames=false
 
 - [Installation, Betrieb, Sicherung und Rollback](operations.md)
 - [Steuerungen und State-Semantik](controls.md)
-- [Protokoll- und State-Zuordnung](../../MAPPING.md)
+- [Protokoll- und State-Zuordnung](../en/MAPPING.md)
 - [Validierungsumfang und Belege](validation.md)
 - [Drittanbieterhinweise](../../THIRD_PARTY_NOTICES.md)

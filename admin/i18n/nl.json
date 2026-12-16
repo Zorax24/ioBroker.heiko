@@ -23,5 +23,8 @@
     "cloudUsername": "MyHeatPump-gebruikersnaam",
     "cloudPassword": "MyHeatPump-wachtwoord",
     "cloudDeviceIdentifier": "MAC-adres van de W600, serienummer van het apparaat of cloud-ID (leeg = automatisch)",
-    "cloudSyncIntervalSec": "Verversingsinterval van de cloud in seconden"
+    "cloudSyncIntervalSec": "Verversingsinterval van de cloud in seconden",
+    "allowedSourceIp": "Toegestaan W600-bronadres (leeg voor alle IP-adressen)",
+    "allowSecondClient": "Tweede W600-client toestaan (twee verbindingen blokkeren lokaal schrijven)",
+    "allowReservedCommands": "Ongedocumenteerde opdrachten 08 en 09 toestaan (risico op onbedoelde acties)"
 }

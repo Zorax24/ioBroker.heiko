@@ -6,11 +6,11 @@ export function normalizeControlNumber(value: unknown, fieldLabel: string): numb
         (typeof value !== 'number' && typeof value !== 'string') ||
         (typeof value === 'string' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))
     ) {
-        throw new Error(`${fieldLabel} must be numeric / muss numerisch sein`);
+        throw new Error(`${fieldLabel} must be numeric`);
     }
     const numeric = typeof value === 'number' ? value : Number(value.trim());
     if (!Number.isFinite(numeric)) {
-        throw new Error(`${fieldLabel} must be numeric / muss numerisch sein`);
+        throw new Error(`${fieldLabel} must be numeric`);
     }
     return numeric;
 }
@@ -23,10 +23,10 @@ export function normalizeControlNumber(value: unknown, fieldLabel: string): numb
  * succeeds when the heat pump reports the exact value in a fresh CMD02 frame.
  */
 export function normalizeDirectCoolingTarget(value: unknown): number {
-    const numeric = normalizeControlNumber(value, 'Cooling setpoint / Kühl-Solltemperatur');
+    const numeric = normalizeControlNumber(value, 'Cooling setpoint');
     if (!Number.isInteger(numeric) || numeric < DIRECT_COOLING_TARGET_MIN_C || numeric > DIRECT_COOLING_TARGET_MAX_C) {
         throw new Error(
-            `Direct cooling target must be a whole value from ${DIRECT_COOLING_TARGET_MIN_C} through ${DIRECT_COOLING_TARGET_MAX_C} °C / direkter Kühl-Sollwert muss eine ganze Zahl von ${DIRECT_COOLING_TARGET_MIN_C} bis ${DIRECT_COOLING_TARGET_MAX_C} °C sein`,
+            `Direct cooling target must be a whole value from ${DIRECT_COOLING_TARGET_MIN_C} through ${DIRECT_COOLING_TARGET_MAX_C} °C`,
         );
     }
     return numeric;

@@ -2,6 +2,9 @@ declare global {
     namespace ioBroker {
         interface AdapterConfig {
             bridgeEnabled: boolean;
+            allowedSourceIp: string;
+            allowSecondClient: boolean;
+            allowReservedCommands: boolean;
             bind: string;
             listenHost?: string;
             port: number;

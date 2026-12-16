@@ -8,7 +8,7 @@ The adapter documents the W600 TCP frame format reported for a historical HEIKO 
 
 The mapping was derived from adapter source definitions, an official MyHeatPump settings form, and historical hardware observations. The historical record included passive W600 frames and display comparisons across inactive, heating, and cooling operation. It is not evidence that hardware is currently connected or that release `0.13.0` has been physically validated. Exact installation IPs, MAC addresses, serials, timestamps, measured values and logs have been removed from this sanitized copy.
 
-For `0.13.0`, the local integration suite passed against simulated loopback endpoints; it did not exercise a physical heat pump or live cloud service. See [validation guide](docs/en/validation.md) for the runtime, test counts, audit scope, and limits. Source pointers: [frame protocol](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/lib/protocol.ts), [adapter implementation](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/main.ts), [parameter catalog](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/lib/parameter-catalog-data.ts), and [object definitions](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/lib/definition.ts).
+For `0.13.0`, the local integration suite passed against simulated loopback endpoints; it did not exercise a physical heat pump or live cloud service. See [validation guide](validation.md) for the runtime, test counts, audit scope, and limits. Source pointers: [frame protocol](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/lib/protocol.ts), [adapter implementation](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/main.ts), [parameter catalog](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/lib/parameter-catalog-data.ts), and [object definitions](https://github.com/Zorax24/ioBroker.heiko/blob/main/src/lib/definition.ts).
 
 ## Frame Format
 
@@ -23,7 +23,7 @@ Frames use a little-endian 16-bit length at byte offset 10, followed by a comman
 - CMD `0x02`: two prefix bytes followed by 138 little-endian Float32 values. The first float begins at payload offset 2.
 - Unavailable values `-99`, NaN, and non-finite numbers normalize to null. They are not converted to zero.
 - CMD `0x05` direct parameter payload: `uint16le(parameterIndex) + float32le(value)` (six bytes).
-- Adapter-generated ACK/request frames include CMD `0x03` ACK realtime, `0x04` ACK settings, `0x06` request realtime, and `0x07` request settings. Reserved CMD `0x08` and `0x09` are exposed as commands but their behavior is not described as a confirmed device function.
+- Adapter-generated ACK/request frames include CMD `0x03` ACK realtime, `0x04` ACK settings, `0x06` request realtime, and `0x07` request settings. Reserved CMD `0x08` and `0x09` are disabled by default. Their effects are undocumented.
 
 ## Confirmed CMD01 Values
 
@@ -65,9 +65,9 @@ The `parNN` labels below refer to the protocol/form field names. They are not pr
 | `par38` | `realtime.calculatedCompressorSpeed` | Calculated compressor-speed value; not frequency in Hz | - |
 | `par39` | `realtime.suctionSuperheat` | Suction superheat | K |
 | `par40` | `realtime.dischargeSuperheat` | Discharge superheat | K |
-| `par41` | `realtime.auxiliaryHeaterRuntime` | Auxiliary-heater runtime | min |
-| `par42` | `realtime.heatingBackupHeaterRuntime` | Heating backup-heat-source runtime | min |
-| `par43` | `realtime.dhwBackupHeaterRuntime` | Domestic-hot-water backup-heat-source runtime | min |
+| `par41` | `realtime.auxiliaryHeaterRuntime` | Auxiliary-heater runtime | m (minutes) |
+| `par42` | `realtime.heatingBackupHeaterRuntime` | Heating backup-heat-source runtime | m (minutes) |
+| `par43` | `realtime.dhwBackupHeaterRuntime` | Domestic-hot-water backup-heat-source runtime | m (minutes) |
 
 `status.compressorDemand` is derived from `par01 != 0`. It represents a non-zero controller activity/function code; it is not physical inverter-start authorization, a start relay state, or relay feedback. `status.compressorRunning` is separately derived from the reported `realtime.Frequency > 0`. Neither state proves electrical output or physical motor rotation. Fan and pump status states are derived from their mapped speeds/states.
 
@@ -87,7 +87,7 @@ The ten-byte CMD01 prefix is exposed only as `diagnostics.cmd01PrefixHex`. The e
 | `setting_029`-`setting_033` | `settings.heatingCurve.flowTarget1`-`flowTarget5` | Flow targets at the support points |
 | `setting_037` | `settings.constantHeatingTarget` | Fixed heating flow target without the heating curve |
 
-The source catalog contains 128 official settings-form fields matched to CMD02 positions; 125 are writable and three version fields are read-only. New instances use `confirmedSettings.<section>.parNNN` with stable English section keys and the zero-padded form number. For example, `confirmedSettings.circuit1.par023` maps to setting index 22. Version 0.15.0 migrates existing `Einstellungen.*` objects. See the [complete ID table](docs/en/migration.md). An instance exposes only one writable tree. `settings.rawJson` retains all 138 wire values. The technical `parN` names, CMD02 indices, sections, limits, select options, and confidence are available in object metadata. A reported `0.12.3` to `0.13.0` catalog comparison found all 128 fields and 125 writable flags unchanged, including IDs, indices, types, pages/controls, integer/min/max constraints, and numeric selection codes.
+The source catalog contains 128 official settings-form fields matched to CMD02 positions; 125 are writable and three version fields are read-only. New instances use `confirmedSettings.<section>.parNNN` with stable English section keys and the zero-padded form number. For example, `confirmedSettings.circuit1.par023` maps to setting index 22. Version 0.15.0 migrates existing `Einstellungen.*` objects. See the [complete ID table](migration.md). An instance exposes only one writable tree. `settings.rawJson` retains all 138 wire values. The technical `parN` names, CMD02 indices, sections, limits, select options, and confidence are available in object metadata. A reported `0.12.3` to `0.13.0` catalog comparison found all 128 fields and 125 writable flags unchanged, including IDs, indices, types, pages/controls, integer/min/max constraints, and numeric selection codes.
 
 The language field `par5` did not match its assumed CMD02 position; `par137` is unnamed and `par190` is outside the packet. They are not exposed as confirmed named parameters. The version fields `par2`, `par3`, and `par138` are read-only. Other unconfirmed wire positions remain raw-only.
 
@@ -122,4 +122,4 @@ Cloud controls use the MyHeatPump HTTPS API and dynamically discovered device da
 
 Earlier hardware observations established a correspondence between selected CMD01 values and the official display, including inactive/heating/cooling traces; the official settings page was compared read-only with CMD02 values. The historical installation was reported as HEIKO THERMAL 12, but exact controller/W600 firmware is not established. These observations do not establish compatibility with every unit or optional sensor and are not current physical validation of `0.13.0`.
 
-The local `0.13.0` software/package suite passed on Windows with simulated loopback W600/upstream endpoints; the current runtime matrix and test limits are recorded in [docs/validation.md](docs/en/validation.md). No live unit, current heat-pump telemetry, or physical actuation is claimed. Manufacturer product information is available from [HEIKO](https://heiko.pl/en/kategoria-produktu/heat-pumps/); the endpoint `www.myheatpump.com:18899` is retained from the adapter's documented bridge protocol. Manufacturer names and protocol constants identify interoperability targets and do not imply endorsement. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for asset/source notices and [LICENSE](LICENSE) for the existing MIT license and copyright notice.
+The local `0.13.0` software/package suite passed on Windows with simulated loopback W600/upstream endpoints; the current runtime matrix and test limits are recorded in [docs/validation.md](validation.md). No live unit, current heat-pump telemetry, or physical actuation is claimed. Manufacturer product information is available from [HEIKO](https://heiko.pl/en/kategoria-produktu/heat-pumps/); the endpoint `www.myheatpump.com:18899` is retained from the adapter's documented bridge protocol. Manufacturer names and protocol constants identify interoperability targets and do not imply endorsement. See [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) for asset/source notices and [LICENSE](../../LICENSE) for the existing MIT license and copyright notice.

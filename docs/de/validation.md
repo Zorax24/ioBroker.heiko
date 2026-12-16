@@ -71,6 +71,6 @@ Am 2026-09-30 geprüfte Quellen:
 - [ioBroker-Richtlinien für Adapter-Repositories](https://github.com/ioBroker/ioBroker.repositories/blob/master/README.md).
 - [ioBroker-Laufzeitempfehlungen](https://raw.githubusercontent.com/ioBroker/ioBroker/master/versions.json): Node.js 22, 24 und 26 akzeptiert; 24 empfohlen; npm 11 empfohlen.
 - [HEIKO-Wärmepumpeninformationen](https://heiko.pl/en/kategoria-produktu/heat-pumps/) (Hersteller-Produktreferenz).
-- Herkunft von Protokoll-/Katalogzuordnungen und Grenzen nicht belegter Interpretationen stehen in [MAPPING.md](../../MAPPING.md); vom Adapter verwendeter Hersteller-Endpunkt: `www.myheatpump.com:18899`.
+- Herkunft von Protokoll-/Katalogzuordnungen und Grenzen nicht belegter Interpretationen stehen in [MAPPING.md](../en/MAPPING.md); vom Adapter verwendeter Hersteller-Endpunkt: `www.myheatpump.com:18899`.
 
 Der Quellcode behält die bestehende MIT-Lizenz und den erforderlichen Copyright-Hinweis; siehe [LICENSE](../../LICENSE). Herstellernamen und Protokollkonstanten kennzeichnen Interoperabilitätsziele und bedeuten weder Unterstützung noch Zertifizierung.

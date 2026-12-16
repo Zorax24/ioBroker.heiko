@@ -29,11 +29,13 @@ Lies Temperaturen, Verdichterfrequenz und Betriebszustand deiner [HEIKO](https:/
 
 Lies vor dem ersten Schreibzugriff die [Hinweise zur Steuerung](controls.md). Eine Änderung ist erst bestätigt, wenn der Regler den neuen Wert zurückmeldet.
 
-**Update auf 0.15.0** · Sichere zuerst ioBroker. Stelle Skripte, Aliase und Visualisierungen mithilfe der [ID-Tabelle](../en/migration.md) von `Einstellungen.*` auf `confirmedSettings.*` um.
+**Seit 0.16.0** · Standardmäßig ist eine W600-Verbindung erlaubt. Trage unter `allowedSourceIp` eine einzelne IPv4- oder IPv6-Adresse ein, um den Zugriff zu begrenzen. Ein leeres Feld erlaubt alle Adressen. Bei einer ungültigen Adresse startet der TCP-Server nicht. Aktiviere `allowSecondClient` nur zur Überwachung mit zwei Clients. Zwei aktive Verbindungen sperren lokale Schreibzugriffe. Lass `allowReservedCommands` ausgeschaltet. Die Wirkung von Befehl 08 und 09 ist unbekannt.
+
+**Update auf 0.15.0+** · Sichere zuerst ioBroker. Stelle Skripte, Aliase und Visualisierungen mithilfe der [ID-Tabelle](../en/migration.md) von `Einstellungen.*` auf `confirmedSettings.*` um.
 
 ## Anleitungen und Hilfe
 
-[Einrichtung und Bilder](guide.md) · [Installation, Fehlerhilfe und Rückkehr zur alten Version](operations.md) · [Datenpunkte](../../MAPPING.md) · [Testergebnisse](validation.md)
+[Einrichtung und Bilder](guide.md) · [Installation, Fehlerhilfe und Rückkehr zur alten Version](operations.md) · [Datenpunkte](../en/MAPPING.md) · [Testergebnisse](validation.md)
 
 Entferne vor einer [Fehlermeldung](https://github.com/Zorax24/ioBroker.heiko/issues) Gerätekennungen, Adressen und private Messwerte.
 
