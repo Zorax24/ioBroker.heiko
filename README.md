@@ -90,6 +90,6 @@ Independent community project developed with AI assistance. [Home Assistant inte
 
 [MIT License](LICENSE)
 
-Copyright (c) 2026 Zorax24 <zorax245@gmail.com>
+Copyright (c) 2026-2027 Zorax24 <zorax245@gmail.com>
 
 [Third-party notices](THIRD_PARTY_NOTICES.md)
